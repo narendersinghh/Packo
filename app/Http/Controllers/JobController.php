@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\Lr;
 use App\Models\Move;
 use App\Models\PackingItem;
+use App\Services\Assignments;
 use App\Services\Billing;
 use App\Services\Leads;
 use App\Services\Numbers;
@@ -74,8 +75,9 @@ class JobController extends Controller
     public function update(Request $request, Move $move): RedirectResponse
     {
         $this->allow($move->lead);
-        $move->update($request->validate(['packing_date' => 'nullable|date', 'loading_date' => 'nullable|date|after_or_equal:packing_date', 'delivery_date' => 'nullable|date|after_or_equal:loading_date',
-            'vehicle_number' => 'nullable|string|max:15', 'driver_name' => 'nullable|string|max:80', 'driver_phone' => 'nullable|string|max:20', 'crew' => 'nullable|string|max:300', 'instructions' => 'nullable|string|max:3000']));
+        // The vehicle, driver and crew come from the assignment when there is one.
+        $move->update(Assignments::keep($move, $request->validate(['packing_date' => 'nullable|date', 'loading_date' => 'nullable|date|after_or_equal:packing_date', 'delivery_date' => 'nullable|date|after_or_equal:loading_date',
+            'vehicle_number' => 'nullable|string|max:15', 'driver_name' => 'nullable|string|max:80', 'driver_phone' => 'nullable|string|max:20', 'crew' => 'nullable|string|max:300', 'instructions' => 'nullable|string|max:3000'])));
 
         return back()->with('success', 'Job saved.');
     }
