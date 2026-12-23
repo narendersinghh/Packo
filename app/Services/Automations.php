@@ -17,7 +17,7 @@ class Automations
     /** What can start an automation. "after" means the lead is normally booked by then. */
     public const TRIGGERS = [
         'lead_created' => 'A new lead arrives', 'stage_changed' => 'A lead moves to a stage', 'quotation_sent' => 'A quotation is sent', 'quotation_accepted' => 'A quotation is accepted',
-        'payment_received' => 'A payment is received', 'job_status' => 'A job changes its status', 'delivered' => 'The goods are delivered', 'feedback' => 'The customer rates the move', 'whatsapp_received' => 'The customer writes on WhatsApp',
+        'payment_received' => 'A payment is received', 'job_status' => 'A job changes its status', 'delivered' => 'The goods are delivered', 'feedback' => 'The customer rates the move', 'whatsapp_received' => 'The customer writes on WhatsApp', 'call_missed' => 'A call from the customer is missed',
         'follow_up_missed' => 'A follow-up is missed', 'move_date' => 'The moving date is some days away', 'no_activity' => 'Nothing happened on a lead for some days',
     ];
 
@@ -30,7 +30,7 @@ class Automations
     private static bool $quiet = false;
 
     /**
-     * @param  string  $trigger  such as lead_created, stage_changed, quotation_sent, quotation_accepted, payment_received, job_status, delivered, feedback, whatsapp_received
+     * @param  string  $trigger  such as lead_created, stage_changed, quotation_sent, quotation_accepted, payment_received, job_status, delivered, feedback, whatsapp_received, call_missed
      * @param  array  $data  'key' names this one happening, so a repeated call starts nothing twice. stage_changed has 'stage_id', job_status has 'status'.
      */
     public static function fire(string $trigger, Lead $lead, array $data = []): void

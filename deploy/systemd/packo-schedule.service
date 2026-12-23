@@ -1,7 +1,8 @@
 [Unit]
 Description=Packo planned work
 After=mysql.service redis-server.service packo-web.service
-Requires=mysql.service
+# Skips a minute when MySQL is not running, instead of starting it in the middle of an update.
+Requisite=mysql.service
 
 [Service]
 Type=oneshot

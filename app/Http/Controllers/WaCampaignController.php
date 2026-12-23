@@ -113,7 +113,7 @@ class WaCampaignController extends Controller
 
     public function start(Request $request, WaCampaign $campaign): RedirectResponse
     {
-        $at = $request->validate(['at' => 'nullable|date|after:now'], ['at.after' => 'Choose a time in the future.'])['at'] ?? null;
+        $at = $request->validate(['at' => 'nullable|date|after:now|'.self::MOMENT], ['at.after' => 'Choose a time in the future.'])['at'] ?? null;
         WhatsAppCampaigns::start($campaign, $at);
         AuditLog::record($at ? 'planned a WhatsApp campaign' : 'started a WhatsApp campaign', $campaign);
 

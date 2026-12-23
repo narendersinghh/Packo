@@ -3,8 +3,18 @@ import { useState } from 'react'
 import { useShared, xsrf } from '../lib'
 import { Field, Input, Modal, Note, Select } from '../ui'
 
-const FIELDS: [string, string, RegExp][] = [['name', 'Name', /name|customer/i], ['phone', 'Phone', /phone|mobile|contact|number/i], ['email', 'Email', /mail/i], ['pickup_city', 'Pickup city', /from|pickup|origin|city/i], ['drop_city', 'Drop city', /to$|drop|dest/i],
-  ['home_size', 'Size', /size|bhk/i], ['move_date', 'Move date', /date/i], ['source', 'Source', /source/i], ['requirements', 'Requirements', /require|note|remark|message/i]]
+// The last part finds a column only when no heading fits the first part, so "Sr number" never wins over "Mobile number".
+const FIELDS: [string, string, RegExp, RegExp?][] = [['name', 'Name', /^((customer|client|lead|full|contact|party) ?)?name$|^contact person$/i, /name|customer/i], ['phone', 'Phone', /phone|mobile|whats/i, /contact(?! person)|number/i], ['email', 'Email', /mail/i], ['pickup_city', 'Pickup city', /from|pickup|origin/i, /city/i], ['drop_city', 'Drop city', /\bto$|drop|dest/i],
+  ['home_size', 'Size', /size|bhk/i], ['move_date', 'Move date', /(mov|shift|pack|load)\w* ?date/i, /date/i], ['source', 'Source', /^((lead|enquiry) ?)?source$/i, /source/i], ['requirements', 'Requirements', /require|note|remark|message/i]]
+
+export function guess(head: string[]): Record<string, number> {
+  const used = new Set<number>(), found: Record<string, number> = {}
+  for (const part of [2, 3] as const) FIELDS.forEach(f => {
+    const re = f[part], i = re && found[f[0]] == null ? head.findIndex((h, n) => !used.has(n) && re.test(h.trim().replace(/[_\s]+/g, ' '))) : -1
+    if (i >= 0) { found[f[0]] = i; used.add(i) }
+  })
+  return found
+}
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = []
@@ -33,19 +43,19 @@ export default function ImportLeads({ onClose }: { onClose: () => void }) {
 
   const read = async (file?: File) => {
     if (!file) return
-    const parsed = parseCsv((await file.text()).replace(/^\uFEFF/, ''))
-    if (parsed.length < 2) { setError('The file needs a heading row and at least one lead.'); return }
-    const used = new Set<number>(), guess: Record<string, number> = {}
-    FIELDS.forEach(([k, , re]) => { const i = parsed[0].findIndex((h, n) => !used.has(n) && re.test(h.trim())); if (i >= 0) { guess[k] = i; used.add(i) } })
-    setError(''); setResult(null); setMap(guess); setRows(parsed)
+    const text = await file.text()
+    if (/^(PK\u0003\u0004|\uFFFD\uFFFD\u0011)/.test(text)) { setRows([]); setError('This is an Excel file. In Excel, choose Save as, then CSV, and use that file.'); return }
+    const parsed = parseCsv(text.replace(/^\uFEFF/, ''))
+    if (parsed.length < 2) { setRows([]); setError('The file needs a heading row and at least one lead.'); return }
+    setError(''); setResult(null); setMap(guess(parsed[0])); setRows(parsed)
   }
   const send = async () => {
     const all = { added: 0, duplicates: 0, errors: [] as { row: number; message: string }[] }
     for (let i = 0; i < body.length; i += 200) {
       setBusy(i + 1)
       const chunk = body.slice(i, i + 200).map(r => Object.fromEntries(Object.entries(map).filter(([, c]) => c >= 0).map(([k, c]) => [k, r[c] ?? ''])))
-      const res = await fetch('/leads/import', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify({ rows: chunk, source_id: source || null }) })
-      if (!res.ok) { setError(`The import stopped after row ${i + 1}. Leads before that are saved; import the file again to continue, repeats are skipped.`); break }
+      const res = await fetch('/leads/import', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify({ rows: chunk, source_id: source || null }) }).catch(() => null)
+      if (!res?.ok) { setError(`The import stopped after row ${i + 1}. Leads before that are saved; import the file again to continue, repeats are skipped.`); break }
       const r = await res.json()
       all.added += r.added; all.duplicates += r.duplicates; all.errors.push(...r.errors.map((e: any) => ({ ...e, row: e.row + i + 2 })))
     }

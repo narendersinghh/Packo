@@ -8,6 +8,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Throwable;
 
 /** Background work for one company. Subclasses put their work in run() and call parent::__construct(). */
 abstract class CompanyJob implements ShouldQueue
@@ -36,6 +37,10 @@ abstract class CompanyJob implements ShouldQueue
         $tenant->set(Company::findOrFail($this->companyId));
         try {
             $this->run();
+        } catch (Throwable $e) {
+            // Reported while the company is still known, so that it appears in that company's error log.
+            report($e);
+            throw $e;
         } finally {
             $tenant->set($before);
         }

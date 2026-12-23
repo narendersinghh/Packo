@@ -25,13 +25,15 @@ export default function LeadForm({ lead, onClose }: { lead?: Lead; onClose: () =
     move_date: lead?.move_date ?? '', move_date_to: lead?.move_date_to ?? '', requirements: lead?.requirements ?? '', next_follow_up_at: inputTime(lead?.next_follow_up_at), custom: { ...(lead?.custom ?? {}) }, ...place('pickup'), ...place('drop'),
   })
   const { data: d, errors } = f
+  const wrong = Object.entries(errors).find(([k]) => k !== 'action')?.[1]
   const [same, setSame] = useState<{ number: number; id: number | null; name: string | null } | null>(null)
   const bind = (k: string) => ({ value: d[k] ?? '', onChange: (e: any) => f.setData(k, e.target.value) })
 
   useEffect(() => {
     if (String(d.phone).replace(/\D/g, '').length < 10) { setSame(null); return }
-    const t = setTimeout(() => fetch(`/leads/duplicate?phone=${encodeURIComponent(d.phone)}&except=${lead?.id ?? ''}`, { headers: { Accept: 'application/json' } }).then(r => (r.ok ? r.json() : null)).then(r => setSame(r?.number ? r : null)).catch(() => {}), 300)
-    return () => clearTimeout(t)
+    const c = new AbortController()
+    const t = setTimeout(() => fetch(`/leads/duplicate?phone=${encodeURIComponent(d.phone)}&except=${lead?.id ?? ''}`, { headers: { Accept: 'application/json' }, signal: c.signal }).then(r => (r.ok ? r.json() : null)).then(r => setSame(r?.number ? r : null)).catch(() => {}), 300)
+    return () => { clearTimeout(t); c.abort() }
   }, [d.phone])
 
   const save = (e?: React.FormEvent) => {
@@ -54,6 +56,8 @@ export default function LeadForm({ lead, onClose }: { lead?: Lead; onClose: () =
   return (
     <Modal wide title={lead ? `Edit lead #${lead.number}` : 'New lead'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing} onClick={() => save()}>{lead ? 'Save lead' : 'Add lead'}</button></>}>
       <form onSubmit={save} className="space-y-6">
+        {/* Also here, because the box with the mistake can be far down or in a part that is closed. */}
+        {wrong && <Note tone="bad"><span role="alert">{wrong}</span></Note>}
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <Field label="Name" error={errors.name}><Input data-focus required {...bind('name')} /></Field>
           <Field label="Phone" error={errors.phone}><Input type="tel" required {...bind('phone')} /></Field>
@@ -78,7 +82,7 @@ export default function LeadForm({ lead, onClose }: { lead?: Lead; onClose: () =
             <Field label="Other phone" error={errors.alt_phone}><Input type="tel" {...bind('alt_phone')} /></Field>
             <Field label="Company" error={errors.company_name}><Input {...bind('company_name')} /></Field>
             <Field label="Expected value (₹)" error={errors.value_paise}><Money value={d.value_paise} onChange={v => f.setData('value_paise', v)} /></Field>
-            <Field label="Tags" hint="Separate with commas" error={errors.tags}><Input {...bind('tags')} /></Field>
+            <Field label="Tags" hint="Separate with commas" error={errors.tags ?? errors[Object.keys(errors).find(k => k.startsWith('tags.')) ?? '']}><Input {...bind('tags')} /></Field>
             <Field label="Requirements" className="sm:col-span-2" error={errors.requirements}><Area {...bind('requirements')} /></Field>
           </div>
         </details>

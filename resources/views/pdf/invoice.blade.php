@@ -11,7 +11,7 @@
 @include('pdf.party', ['right' => $doc->move ? '<span class="cap">Job</span><br>'.e($doc->move->number).'<br>' : ''])
 @include('pdf.lines')
 @unless ($credit)
-    <p class="r">Received: {{ India::money(max(0, $doc->total_paise - $doc->balance_paise)) }} &nbsp; <b>Balance: {{ India::money($doc->status === 'draft' ? $doc->total_paise : max(0, $doc->balance_paise)) }}</b></p>
+    <p class="r">Received: {{ India::money((int) $doc->allocations()->sum('amount_paise')) }} &nbsp; @if ($credited = $doc->creditedPaise())Credited: {{ India::money($credited) }} &nbsp; @endif<b>Balance: {{ India::money($doc->status === 'draft' ? $doc->total_paise : max(0, $doc->balance_paise)) }}</b></p>
 @endunless
 @if ($doc->reason)<p><b>Reason:</b> {{ $doc->reason }}</p>@endif
 <p class="cap">Tax payable under reverse charge: {{ $doc->lines->contains('tax_mode', 'reverse') ? 'Yes' : 'No' }}</p>

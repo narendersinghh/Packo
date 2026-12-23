@@ -22,6 +22,10 @@ trait Audited
             $hidden = [...$m->getHidden(), 'updated_at', 'last_assigned_at', 'bank_details', 'token_hash', 'viewed_at'];
             $changes = [];
             foreach (array_keys($m->getChanges()) as $key) {
+                if ($key === 'bank_details') {
+                    // Customers pay into this account, so a change must be seen, but the numbers stay out of the log.
+                    $changes[$key] = ['(hidden)', '(changed)'];
+                }
                 if (! in_array($key, $hidden, true)) {
                     $changes[$key] = [$m->getRawOriginal($key), $m->getAttributes()[$key] ?? null];
                 }

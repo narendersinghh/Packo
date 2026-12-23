@@ -43,6 +43,11 @@ class JobController extends Controller
     {
         $this->allow($lead);
         $move = DB::transaction(function () use ($lead) {
+            $lead = Lead::lockForUpdate()->findOrFail($lead->id);
+            // Pressed twice: the job is already there.
+            if ($open = $lead->moves()->where('status', '!=', 'cancelled')->latest('id')->first()) {
+                return $open;
+            }
             $move = Move::create(['lead_id' => $lead->id, 'number' => Numbers::next('job'), 'loading_date' => $lead->move_date]);
             Leads::reach($lead, 'booked');
             $lead->log('job', "Job {$move->number} created");
@@ -76,7 +81,7 @@ class JobController extends Controller
     public function update(Request $request, Move $move): RedirectResponse
     {
         $this->allow($move->lead);
-        $move->update($request->validate(['packing_date' => 'nullable|date', 'loading_date' => 'nullable|date|after_or_equal:packing_date', 'delivery_date' => 'nullable|date|after_or_equal:loading_date',
+        $move->update($request->validate(['packing_date' => 'nullable|date|'.self::DAY, 'loading_date' => 'nullable|date|after_or_equal:packing_date|'.self::DAY, 'delivery_date' => 'nullable|date|after_or_equal:loading_date|'.self::DAY,
             'vehicle_number' => 'nullable|string|max:15', 'driver_name' => 'nullable|string|max:80', 'driver_phone' => 'nullable|string|max:20', 'crew' => 'nullable|string|max:300', 'instructions' => 'nullable|string|max:3000']));
 
         return back()->with('success', 'Job saved.');
@@ -138,7 +143,7 @@ class JobController extends Controller
         $gstin = ['nullable', 'regex:'.India::GSTIN];
 
         return $request->validate([
-            'issue_date' => 'required|date', 'consignor_name' => 'required|string|max:120', 'consignor_phone' => 'nullable|string|max:20', 'consignor_address' => 'nullable|string|max:400', 'consignor_gstin' => $gstin,
+            'issue_date' => 'required|date|'.self::DAY, 'consignor_name' => 'required|string|max:120', 'consignor_phone' => 'nullable|string|max:20', 'consignor_address' => 'nullable|string|max:400', 'consignor_gstin' => $gstin,
             'consignee_name' => 'required|string|max:120', 'consignee_phone' => 'nullable|string|max:20', 'consignee_address' => 'nullable|string|max:400', 'consignee_gstin' => $gstin,
             'origin' => 'required|string|max:120', 'destination' => 'required|string|max:120', 'vehicle_number' => 'required|string|max:15', 'driver_name' => 'nullable|string|max:80', 'driver_phone' => 'nullable|string|max:20',
             'packages' => 'required|integer|between:1,99999', 'goods_description' => 'required|string|max:400', 'gross_weight_kg' => 'required|numeric|between:0.01,99999',

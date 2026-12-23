@@ -22,7 +22,7 @@ class SuggestedReplyController extends Controller
 
     public static function row(AiTurn $t): array
     {
-        return [...$t->only('id', 'reply', 'saved', 'lead_id', 'created_at'), 'who' => $t->lead->name ?? $t->chat->name ?? $t->chat->phone, 'message' => $t->message?->body ?? '('.($t->message->type ?? 'message').')', 'open' => $t->chat->open()];
+        return [...$t->only('id', 'reply', 'saved', 'lead_id', 'created_at'), 'who' => $t->lead->name ?? $t->chat->name ?? $t->chat->phone ?? 'Hidden number', 'message' => $t->message?->body ?? '('.($t->message->type ?? 'message').')', 'open' => $t->chat->open()];
     }
 
     public function index(): Response

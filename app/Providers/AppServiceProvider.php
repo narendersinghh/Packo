@@ -25,7 +25,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Fortify\Contracts;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Responses\FailedPasswordResetResponse;
+use Laravel\Fortify\Http\Responses\SuccessfulPasswordResetLinkRequestResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -67,6 +70,12 @@ class AppServiceProvider extends ServiceProvider
         Fortify::confirmPasswordView('auth.confirm');
         Fortify::resetUserPasswordsUsing(PasswordActions::class);
         Fortify::updateUserPasswordsUsing(PasswordActions::class);
+
+        // The answer is the same whether or not the email has an account.
+        $sent = fn () => new SuccessfulPasswordResetLinkRequestResponse('If this email has an account, a password link is on its way to it.');
+        $this->app->bind(Contracts\SuccessfulPasswordResetLinkRequestResponse::class, $sent);
+        $this->app->bind(Contracts\FailedPasswordResetLinkRequestResponse::class, $sent);
+        $this->app->bind(Contracts\FailedPasswordResetResponse::class, fn ($app, $with) => new FailedPasswordResetResponse($with['status'] === 'passwords.user' ? 'passwords.token' : $with['status']));
 
         Fortify::authenticateUsing(function (Request $request) {
             $user = User::where('email', $request->string('email')->lower()->value())->first();

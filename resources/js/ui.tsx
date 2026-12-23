@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react'
+import { Link, router, usePage } from '@inertiajs/react'
 import { ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { clean, cx, type Paged } from './lib'
@@ -72,13 +72,17 @@ export function Stars({ value, onChange }: { value: number; onChange?: (n: numbe
 export function Modal({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
+  // Why the server refused, for example because the page was open for too long. The message at the bottom of the page is behind this box.
+  const errors = usePage().props.errors as Record<string, string> | undefined
+  const before = useRef(errors)
+  const refused = errors !== before.current && errors?.action
   useEffect(() => { const d = ref.current!; d.showModal(); if (matchMedia('(pointer: fine)').matches) d.querySelector<HTMLElement>('[data-focus]')?.focus(); return () => d.close() }, [])
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose() }}
       className={cx('m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink backdrop:bg-black/50 open:flex', wide ? 'max-w-3xl' : 'max-w-lg')}>
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2.5 pr-2.5 pl-5"><h2 id={id} className="text-lg font-bold">{title}</h2>
         <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}><X size={20} /></button></div>
-      <div className="min-h-0 overflow-y-auto p-5">{children}</div>
+      <div className="min-h-0 overflow-y-auto p-5">{refused && <Note tone="bad" className="mb-4"><span role="alert">{refused}</span></Note>}{children}</div>
       {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
     </dialog>
   )
@@ -116,11 +120,16 @@ export function Pager<T>({ of, filters }: { of: Paged<T>; filters: Record<string
 export function SearchBox({ value, onSearch, placeholder }: { value: string; onSearch: (v: string) => void; placeholder: string }) {
   const [text, setText] = useState(value)
   const first = useRef(true)
+  const sent = useRef(value)
+  const search = useRef(onSearch)
+  search.current = onSearch
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    const t = setTimeout(() => text !== value && onSearch(text), 350)
+    const t = setTimeout(() => { if (text !== sent.current) { sent.current = text; search.current(text) } }, 350)
     return () => clearTimeout(t)
   }, [text])
+  // Changed from outside, for example with Clear or a saved filter. Not while the answer to our own search arrives.
+  useEffect(() => { if (value !== sent.current) { sent.current = value; setText(value) } }, [value])
   return <Input type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={e => setText(e.target.value)} className="mt-0! w-full sm:w-64" />
 }
 

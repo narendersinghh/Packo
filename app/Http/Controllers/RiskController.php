@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 /** Declared value and the charge for risk. The company's own risk charge (FOV) is never mixed up with a real insurance policy. */
 class RiskController extends Controller
 {
-    private const POLICY = ['insurer' => 'nullable|string|max:120', 'policy_number' => 'nullable|string|max:60', 'policy_date' => 'nullable|date'];
+    private const POLICY = ['insurer' => 'nullable|string|max:120', 'policy_number' => 'nullable|string|max:60', 'policy_date' => 'nullable|date|'.self::DAY];
 
     /** The percentage always comes from the settings, not from the form. */
     private function data(Request $request): array
@@ -68,7 +68,7 @@ class RiskController extends Controller
     public function answer(Request $request, RiskCover $cover): RedirectResponse
     {
         $lead = $this->allow($cover->lead);
-        $data = $request->validate(['status' => ['required', Rule::in(['accepted', 'declined'])], 'name' => 'required|string|min:2|max:100', 'on' => 'required|date|before_or_equal:today']);
+        $data = $request->validate(['status' => ['required', Rule::in(['accepted', 'declined'])], 'name' => 'required|string|min:2|max:100', 'on' => 'required|date|before_or_equal:today|'.self::DAY]);
         DB::transaction(function () use ($cover, $data, $lead) {
             $cover = RiskCover::lockForUpdate()->findOrFail($cover->id);
             abort_unless($cover->status === 'waiting', 409, 'The customer has already answered.');

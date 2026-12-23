@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react'
 import { AlertTriangle, Check, CheckCheck, Clock, FileText, MapPin, MessageSquareText, Paperclip, Send, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cx, date, time, today, inputTime, useShared, when, xsrf } from '../lib'
+import type { Suggested } from './ai'
 import { Area, Confirm, Field, Input, Modal, Note, Select } from '../ui'
 
 export interface Message {
@@ -9,7 +10,7 @@ export interface Message {
   media: { url: string; mime: string; name: string | null } | null; media_note: string | null; buttons: string[] | null; reaction: string | null; removed: boolean; edited: boolean; location: [number, number] | null; unsure: boolean
 }
 export interface Chat {
-  id: number; phone: string | null; name: string; mode: 'person' | 'bot' | 'ai'; unread: number; last_in_at: string | null; opted_out_at: string | null; marketing_stopped_at: string | null; assignee_id: number | null
+  id: number; phone: string | null; name: string; mode: 'person' | 'bot' | 'ai'; ai_ready: boolean; suggested: Suggested | null; unread: number; last_in_at: string | null; opted_out_at: string | null; marketing_stopped_at: string | null; assignee_id: number | null
   lead: { id: number; number: number; name: string; open: boolean } | null; blocked: string | null; messages: Message[]; more: boolean
 }
 export interface Reply { id: number; title: string; body: string }

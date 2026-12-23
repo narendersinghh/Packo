@@ -46,7 +46,7 @@ class StorageController extends Controller
 
     private function rules(): array
     {
-        return ['location' => 'required|string|max:120', 'ends_on' => 'nullable|date|after_or_equal:started_on', 'monthly_paise' => 'required|integer|min:0|max:9999999999', 'notes' => 'nullable|string|max:1000'];
+        return ['location' => 'required|string|max:120', 'ends_on' => 'nullable|date|after_or_equal:started_on|'.self::DAY, 'monthly_paise' => 'required|integer|min:0|max:9999999999', 'notes' => 'nullable|string|max:1000'];
     }
 
     public function store(Request $request, Move $move): RedirectResponse

@@ -21,7 +21,7 @@ class TaskController extends Controller
     {
         return [
             'title' => 'required|string|max:160', 'type' => 'required|string|max:40', 'priority' => ['required', Rule::in(['low', 'medium', 'high', 'urgent'])],
-            'due_at' => 'required|date', 'notes' => 'nullable|string|max:3000', 'lead_id' => ['nullable', $this->own('leads')],
+            'due_at' => 'required|date|'.self::MOMENT, 'notes' => 'nullable|string|max:3000', 'lead_id' => ['nullable', $this->own('leads')],
             'assignee_id' => ['nullable', $this->own('users')->where('active', true)],
         ];
     }
@@ -71,8 +71,11 @@ class TaskController extends Controller
     {
         $this->mine($task, 'assignee_id');
         $rules = array_map(fn ($r) => ['sometimes', ...(is_array($r) ? $r : explode('|', $r))], $this->rules());
+        // Someone who left may stay on an old task, but nobody new can be given to a switched-off person.
+        $rules['assignee_id'] = ['sometimes', 'required', $request->integer('assignee_id') === $task->assignee_id ? $this->own('users') : $this->own('users')->where('active', true)];
         $data = $request->validate([...$rules, 'status' => ['sometimes', Rule::in(['pending', 'done', 'cancelled'])]]);
-        if (! empty($data['lead_id'])) {
+        // A task on someone else's lead can be given to this person, so only a different lead is checked.
+        if (! empty($data['lead_id']) && (int) $data['lead_id'] !== $task->lead_id) {
             $this->allow(Lead::find($data['lead_id']));
         }
         if (! $request->user()->seesAll()) {
@@ -90,7 +93,7 @@ class TaskController extends Controller
     /** Move every late task of this user to a new time. */
     public function reschedule(Request $request): RedirectResponse
     {
-        $due = $request->validate(['due_at' => 'required|date|after:now'])['due_at'];
+        $due = $request->validate(['due_at' => 'required|date|after:now|'.self::MOMENT])['due_at'];
         $count = Task::where(['assignee_id' => auth()->id(), 'status' => 'pending'])->where('due_at', '<', now())->update(['due_at' => Carbon::parse($due)]);
         if ($count) {
             AuditLog::record('moved late tasks', null, null, "{$count} tasks");
@@ -123,7 +126,7 @@ class TaskController extends Controller
                 ->map(fn ($t) => $item($t->due_at->isPast() ? 'late' : 'task', $t->due_at, $t->title, $t->lead_id ? "/leads/{$t->lead_id}?tab=tasks" : '/tasks', $t->lead?->name)))
             ->concat(Event::whereBetween('starts_at', $range)->when(! $team, fn ($q) => $q->where('user_id', $me))->with('lead:id,name')->limit(300)->get()
                 ->map(fn ($e) => $item('event', $e->starts_at, $e->title, $e->lead_id ? "/leads/{$e->lead_id}" : '', $e->lead?->name, ['event' => $e->only('id', 'title', 'notes', 'lead_id', 'starts_at', 'ends_at')])))
-            ->concat($this->visible(Survey::query())->where('status', 'scheduled')->whereBetween('scheduled_at', $range)->when(! $team, fn ($q) => $q->where(fn ($q) => $q->where('surveyor_id', $me)->orWhereHas('lead', fn ($q) => $q->where('owner_id', $me))))
+            ->concat($this->visible(Survey::query())->has('lead')->where('status', 'scheduled')->whereBetween('scheduled_at', $range)->when(! $team, fn ($q) => $q->where(fn ($q) => $q->where('surveyor_id', $me)->orWhereHas('lead', fn ($q) => $q->where('owner_id', $me))))
                 ->with('lead:id,name')->limit(300)->get()->map(fn ($s) => $item('survey', $s->scheduled_at, 'Survey: '.$s->lead?->name, "/surveys/{$s->id}")))
             ->concat($this->visible(Move::query())->where('status', '!=', 'cancelled')->whereBetween('loading_date', $range)->when(! $team, fn ($q) => $q->whereHas('lead', fn ($q) => $q->where('owner_id', $me)))
                 ->with('lead:id,name')->limit(300)->get()->map(fn ($m) => $item('job', $m->loading_date, "Loading: {$m->lead?->name}", "/jobs/{$m->id}", $m->number, ['allDay' => true])))
@@ -134,11 +137,11 @@ class TaskController extends Controller
         return Inertia::render('Calendar', ['month' => $month->format('Y-m'), 'from' => $from->toDateString(), 'days' => (int) round($from->diffInDays($to)), 'who' => $team ? 'team' : 'me', 'items' => $items]);
     }
 
-    private function eventData(Request $request): array
+    private function eventData(Request $request, ?Event $event = null): array
     {
-        $data = $request->validate(['title' => 'required|string|max:160', 'starts_at' => 'required|date', 'ends_at' => 'required|date|after_or_equal:starts_at',
+        $data = $request->validate(['title' => 'required|string|max:160', 'starts_at' => 'required|date|'.self::MOMENT, 'ends_at' => 'required|date|after_or_equal:starts_at|'.self::MOMENT,
             'notes' => 'nullable|string|max:3000', 'lead_id' => ['nullable', $this->own('leads')]]);
-        if (! empty($data['lead_id'])) {
+        if (! empty($data['lead_id']) && (int) $data['lead_id'] !== $event?->lead_id) {
             $this->allow(Lead::find($data['lead_id']));
         }
 
@@ -155,7 +158,7 @@ class TaskController extends Controller
     public function updateEvent(Request $request, Event $event): RedirectResponse
     {
         $this->mine($event, 'user_id');
-        $event->update($this->eventData($request));
+        $event->update($this->eventData($request, $event));
 
         return back()->with('success', 'Event saved.');
     }

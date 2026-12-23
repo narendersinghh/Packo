@@ -99,7 +99,7 @@ class ProofController extends Controller
     {
         $this->allow($move->lead);
         abort_if($move->status === 'cancelled', 409, 'This job is cancelled.');
-        $data = $request->validate([...self::RULES, 'signed_at' => 'required|date|before_or_equal:now', 'paper' => ['required', ...explode('|', JobPhotos::RULE)]], self::MESSAGES);
+        $data = $request->validate([...self::RULES, 'signed_at' => 'required|date|before_or_equal:now|'.self::DAY, 'paper' => ['required', ...explode('|', JobPhotos::RULE)]], self::MESSAGES);
         self::keep($move, $data, null, null, $request->file('paper'));
 
         return back()->with('success', 'Delivery proof saved.');

@@ -28,13 +28,13 @@ class Handover
             $lead?->log('system', "WhatsApp chat given to a person: the customer {$about}.");
             $user = User::inCompany()->where('active', true)->whereKey(array_filter([$chat->assignee_id, $lead?->owner_id]))->orderByRaw('id = ? desc', [$chat->assignee_id ?? 0])->first()
                 ?? User::inCompany()->where('active', true)->whereIn('role', ['manager', 'admin'])->orderByRaw("role = 'manager' desc")->orderBy('id')->first();
-            $who = $lead->name ?? $chat->name ?? $chat->phone;
+            $who = $lead->name ?? $chat->name ?? $chat->phone ?? 'A customer';
             // One open reminder for each chat is enough.
             $open = Task::where('status', 'pending')->where('title', 'like', 'Reply on WhatsApp:%')
-                ->when($lead, fn ($q) => $q->where('lead_id', $lead->id), fn ($q) => $q->whereNull('lead_id')->where('notes', 'like', "%{$chat->phone}%"))->exists();
+                ->when($lead, fn ($q) => $q->where('lead_id', $lead->id), fn ($q) => $q->whereNull('lead_id')->where('notes', 'like', "%/inbox/{$chat->id}"))->exists();
             if ($user && ! $open) {
                 Task::create(['lead_id' => $lead?->id, 'assignee_id' => $user->id, 'title' => mb_substr("Reply on WhatsApp: {$who} {$about}", 0, 160), 'type' => 'Follow up', 'priority' => 'high', 'due_at' => now(),
-                    'notes' => "WhatsApp number: {$chat->phone}"]);
+                    'notes' => ($chat->phone ? "WhatsApp number: {$chat->phone}\n" : '').url("/inbox/{$chat->id}")]);
             }
         });
     }

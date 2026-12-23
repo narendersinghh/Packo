@@ -45,7 +45,7 @@ class CallListController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => 'required|string|max:100', 'note' => 'nullable|string|max:2000', 'due_on' => 'required|date|after_or_equal:today', 'keep_owner' => 'boolean', ...$this->people()]);
+        $data = $request->validate(['name' => 'required|string|max:100', 'note' => 'nullable|string|max:2000', 'due_on' => 'required|date|after_or_equal:today|'.self::DAY, 'keep_owner' => 'boolean', ...$this->people()]);
         $filters = $this->filters($request);
         if (CallLists::leads($filters)->doesntExist()) {
             return back()->withErrors(['filters' => 'No lead matches. Change the filters.']);

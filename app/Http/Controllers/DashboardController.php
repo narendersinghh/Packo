@@ -57,7 +57,7 @@ class DashboardController extends Controller
                 ->with('lead:id,name,pickup_city,drop_city')->orderBy('loading_date')->limit(8)->get(['id', 'lead_id', 'number', 'status', 'loading_date', 'vehicle_number']),
             'team' => $user->seesAll() ? Task::where('status', 'pending')->toBase()->selectRaw('assignee_id, sum(due_at < ?) as late, count(*) as pending', [now()])->groupBy('assignee_id')->get()
                 ->map(fn ($r) => ['user_id' => $r->assignee_id, 'late' => (int) $r->late, 'pending' => (int) $r->pending]) : [],
-            'activity' => $this->visible(Activity::where('created_at', '>=', now()->subDays(30)))->with(['lead:id,name', 'user:id,name'])->latest('created_at')->latest('id')->limit(10)->get(),
+            'activity' => $this->visible(Activity::where('created_at', '>=', now()->subDays(30)))->has('lead')->with(['lead:id,name', 'user:id,name'])->latest('created_at')->latest('id')->limit(10)->get(),
         ]);
     }
 }

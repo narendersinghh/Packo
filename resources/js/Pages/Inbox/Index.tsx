@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react'
-import { ArrowLeft, BarChart3, Link2, Phone } from 'lucide-react'
+import { ArrowLeft, BarChart3, Link2, Phone, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { clean, cx, inputTime, shortDate, telLink, time, today, useShared, type Lead, type Paged } from '../../lib'
 import { Conversation, usePulse, type Chat, type Reply } from '../../parts/Chat'
 import { StageBadge } from '../../parts/forms'
+import { SuggestedCard } from '../../parts/ai'
 import { Badge, Empty, Field, go, Input, Modal, Note, Pager, SearchBox, Select, Tabs } from '../../ui'
 
 interface Row { id: number; phone: string | null; name: string; mode: string; unread: number; last_text: string | null; last_message_at: string | null; person: string | null; stopped: boolean }
@@ -46,7 +47,8 @@ function ChatHead({ chat, back }: { chat: Chat & { lead: any }; back: string }) 
       {chat.phone && <a className="btn-icon" href={telLink(`+${chat.phone}`)} aria-label={`Call +${chat.phone}`} title={`+${chat.phone}`}><Phone size={18} /></a>}
       <button className="btn-icon" aria-label={chat.lead ? 'Change the lead' : 'Link to a lead'} title={chat.lead ? 'Change the lead' : 'Link to a lead'} onClick={() => setLink(true)}><Link2 size={18} /></button>
       {user.manage && <Select aria-label="Person for this chat" className="mt-0! w-40! max-sm:w-full!" value={chat.assignee_id ?? ''} onChange={e => router.post(`/inbox/${chat.id}/assign`, { user_id: e.target.value || null }, opt)}><option value="">{chat.lead ? 'Lead owner answers' : 'Nobody yet'}</option>{lookups.users.filter(u => u.active || u.id === chat.assignee_id).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
-      {chat.mode !== 'person' && <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-info-soft px-3 py-1.5 text-sm text-info"><span>{chat.mode === 'ai' ? 'The AI is answering this customer.' : 'The bot is answering this customer.'}</span><button className="btn !min-h-9" onClick={() => mode('person')}>Take over</button></div>}
+      {chat.mode !== 'person' && <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-info-soft px-3 py-1.5 text-sm text-info"><span>{chat.mode === 'ai' ? chat.suggested ? 'The AI suggests a reply.' : 'The AI is answering this customer.' : 'The bot is answering this customer.'}</span><button className="btn !min-h-9" onClick={() => mode('person')}>Take over</button></div>}
+      {chat.ai_ready && <button className="btn !min-h-9 max-sm:w-full" onClick={() => mode('ai')}><Sparkles size={16} aria-hidden /> Let the AI answer</button>}
       {!chat.phone && !chat.blocked && <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-warn-soft px-3 py-1.5 text-sm text-warn"><span>WhatsApp hides this person's number. With the number, Packo makes a lead by itself.</span><button className="btn !min-h-9" onClick={() => router.post(`/inbox/${chat.id}/ask-number`, {}, { ...opt, onError: e => alert(Object.values(e)[0]) })}>Ask for the number</button></div>}
       {link && <LinkForm chat={chat} onClose={() => setLink(false)} />}
     </div>
@@ -81,7 +83,7 @@ export default function Inbox({ chats, chat, filters, unread, connected, pulse, 
         </div>
       </section>
       <section aria-label="Conversation" className={cx('min-w-0 flex-1 flex-col', chat ? 'flex' : 'hidden lg:flex')}>
-        {chat ? <><ChatHead key={`head${chat.id}`} chat={chat} back={at('/inbox')} /><Conversation key={chat.id} chat={chat} replies={replies} className="flex-1" /></> : <div className="m-auto"><Empty title="Choose a chat" /></div>}
+        {chat ? <><ChatHead key={`head${chat.id}`} chat={chat} back={at('/inbox')} /><Conversation key={chat.id} chat={chat} replies={replies} className="flex-1" />{chat.suggested && <div className="max-h-1/2 shrink-0 overflow-y-auto border-t border-line p-3"><SuggestedCard key={chat.suggested.id} turn={chat.suggested} title="Suggested reply" /></div>}</> : <div className="m-auto"><Empty title="Choose a chat" /></div>}
       </section>
     </div>
   )

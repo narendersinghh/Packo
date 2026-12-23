@@ -15,7 +15,7 @@ function EventForm({ event, day, onClose }: { event?: any; day?: string; onClose
         <Field label="Title" className="sm:col-span-2" error={f.errors.title}><Input data-focus value={f.data.title} onChange={e => f.setData('title', e.target.value)} /></Field>
         <Field label="Starts" error={f.errors.starts_at}><Input type="datetime-local" value={f.data.starts_at} onChange={e => f.setData('starts_at', e.target.value)} /></Field>
         <Field label="Ends" error={f.errors.ends_at}><Input type="datetime-local" value={f.data.ends_at} onChange={e => f.setData('ends_at', e.target.value)} /></Field>
-        <Field label="Notes" className="sm:col-span-2"><Area value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
+        <Field label="Notes" className="sm:col-span-2" error={f.errors.notes}><Area value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
       </div>
     </Modal>
   )

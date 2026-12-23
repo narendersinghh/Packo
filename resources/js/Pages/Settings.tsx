@@ -76,7 +76,7 @@ function Stages() {
 }
 
 export default function Settings({ tab: first, details, settings, fields, items, taxes }: any) {
-  const { lookups } = useShared()
+  const { lookups, errors } = useShared()
   const [tab, setTab] = useState(TABS.some(t => t[0] === first) ? first : 'company')
   const pick = (t: string) => { setTab(t); history.replaceState(history.state, '', `/settings?tab=${t}`) }
   const [types, setTypes] = useState<string>(settings.task_types.join(', '))
@@ -86,6 +86,7 @@ export default function Settings({ tab: first, details, settings, fields, items,
       <div className="grid items-start gap-4 lg:grid-cols-[13rem_1fr]">
         <nav aria-label="Settings" className="flex gap-1 overflow-x-auto lg:flex-col">{TABS.map(([k, l]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => pick(k)} className={cx('min-h-10 rounded-lg px-3 text-left font-medium whitespace-nowrap', k === tab ? 'bg-brand-soft text-brand-text' : 'hover:bg-soft')}>{l}</button>)}</nav>
         <div className="min-w-0 space-y-4">
+          {['rates', 'lists'].includes(tab) && Object.values(errors)[0] && <Note tone="bad"><span role="alert">{Object.values(errors)[0]}</span></Note>}
           {tab === 'company' && <><Company details={details} /><Card title="Branches"><p className="mb-3 text-muted">For companies with more than one office, each with its own address or GSTIN.</p><Link className="btn" href="/branches">Open branches</Link></Card></>}
           {tab === 'tax' && <><Note tone="warn">GST on moving depends on your registration, the customer and whether you issue an LR. Ask your accountant to check each rule, then tick Confirmed. Invoices cannot be issued with an unconfirmed rule.</Note>
             <ListCard list="taxes" title="Tax rules" single="tax rule" items={taxes} blank={{ mode: 'forward', rate: '', effective_from: today() }} label={(t: any) => <><span className="font-medium">{t.name}</span> {t.confirmed ? <Badge tone="good">Confirmed</Badge> : <Badge tone="warn">Not confirmed</Badge>}<span className="block text-sm text-muted">{t.mode === 'forward' ? `${t.rate}% charged on the invoice` : t.mode === 'reverse' ? `${t.rate}% paid by the customer (reverse charge)` : 'No tax'}{t.sac && `, SAC ${t.sac}`}, from {date(t.effective_from)}{t.effective_to && ` to ${date(t.effective_to)}`}</span></>}

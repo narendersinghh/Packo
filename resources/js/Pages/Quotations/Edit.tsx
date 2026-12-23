@@ -22,7 +22,8 @@ function Calculator({ start, cards, onUse, onClose }: { start: Record<string, an
     const { card_id, vehicle, ...n } = v
     const r = await fetch('/quotations/calculate', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify({ ...Object.fromEntries(Object.entries(n).map(([k, x]) => [k, +x || 0])), days: +v.days || 1, trips: +v.trips || 1, card_id: card_id || null, vehicle: vehicle === '' ? null : +vehicle }) }).catch(() => null)
     const got = r?.ok ? await r.json() : null
-    if (!got) setMsg('Check the numbers and try again.')
+    if (!r || r.status === 419 || r.status === 401) setMsg('Packo did not answer. Check your internet connection, or load the page again.')
+    else if (!got) setMsg('Check the numbers and try again.')
     else if (!got.lines.length) setMsg('There are no rates for this yet. An admin can enter them in Settings, Rates.')
     else if (got.missing.length) setFound(got)
     else onUse(got.lines)

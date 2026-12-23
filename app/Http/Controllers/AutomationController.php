@@ -6,7 +6,7 @@ use App\Models\Automation;
 use App\Models\AutomationRun;
 use App\Models\Move;
 use App\Models\Stage;
-use App\Models\WaMessage;
+use App\Models\WaTemplate;
 use App\Services\AutomationRunner;
 use App\Services\Automations;
 use App\Services\Mailer;
@@ -46,7 +46,7 @@ class AutomationController extends Controller
         return Inertia::render('Automations/Edit', [
             'automation' => $automation?->exists ? $automation->only('id', 'name', 'trigger', 'settings', 'conditions', 'steps', 'stops', 'repeats', 'active') : null,
             'triggers' => Automations::TRIGGERS, 'timed' => Automations::TIMED, 'words' => AutomationRunner::WORDS, 'jobStatuses' => Move::STATUSES, 'whatsapp' => WhatsApp::connected(), 'email' => Mailer::connected(),
-            'templates' => WaMessage::whereNotNull('template')->distinct()->limit(50)->pluck('template'),
+            'templates' => WaTemplate::where('status', 'APPROVED')->orderBy('name')->get()->reject(fn ($t) => $t->problem())->map(fn ($t) => $t->alias ?? $t->name)->unique()->values(),
         ]);
     }
 

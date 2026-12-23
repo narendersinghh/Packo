@@ -21,7 +21,7 @@ export default function Show(p: any) {
   const [note, setNote] = useState('')
   const [kind, setKind] = useState('')
   const opt = { preserveScroll: true, preserveState: true }
-  const quick = (data: Record<string, any>) => router.post(`/leads/${lead.id}/quick`, data, opt)
+  const quick = (data: Record<string, any>) => router.post(`/leads/${lead.id}/quick`, data, { ...opt, onError: e => alert(Object.values(e)[0]) })
   const stage = lookups.stages.find(s => s.id === lead.stage_id)!
   const move = (id: number) => (lookups.stages.find(s => s.id === id)!.kind === 'lost' ? setLost(id) : router.post(`/leads/${lead.id}/stage`, { stage_id: id }, opt))
   const row = (label: string, value: React.ReactNode) => <div><dt className="text-sm text-muted">{label}</dt><dd className="break-words">{value || <span className="text-muted">Not known</span>}</dd></div>
@@ -57,14 +57,14 @@ export default function Show(p: any) {
               {lookups.fields.map(f => <div key={f.id}>{row(f.label, f.type === 'yesno' ? (lead.custom?.[f.id] == null ? '' : +lead.custom[f.id] ? 'Yes' : 'No') : f.type === 'date' ? date(lead.custom?.[f.id]) : lead.custom?.[f.id])}</div>)}</dl>
             {lead.requirements && <p className="mt-5 border-t border-line pt-5 whitespace-pre-line">{lead.requirements}</p>}</Card>}
           {tab === 'quotes' && <>
-            <Card title="Surveys" actions={<button className="btn" onClick={() => router.post(`/leads/${lead.id}/surveys`, { mode: 'visit', surveyor_id: lead.owner_id })}><Plus size={16} aria-hidden /> New survey</button>} flush>
+            <Card title="Surveys" actions={<button className="btn" onClick={() => router.post(`/leads/${lead.id}/surveys`, { mode: 'visit', surveyor_id: lookups.users.find(u => u.id === lead.owner_id && u.active)?.id ?? null })}><Plus size={16} aria-hidden /> New survey</button>} flush>
               {p.surveys.length ? <ul className="divide-y divide-line">{p.surveys.map((s: any) => <li key={s.id}><Link href={`/surveys/${s.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span><span className="font-medium">{{ visit: 'Home visit', video: 'Video call', photos: 'From photos' }[s.mode as string]}</span><span className="block text-sm text-muted">{s.scheduled_at ? when(s.scheduled_at) : 'No time set'}{s.surveyor && `, ${s.surveyor.name}`}</span></span><span className="text-right"><Badge tone={s.status === 'done' ? 'good' : 'plain'}>{plain(s.status)}</Badge><span className="num mt-1 block text-sm text-muted">{s.total_cft} CFT, {s.items_count} lines</span></span></Link></li>)}</ul> : <Empty title="No survey yet">List the items to work out the volume and price.</Empty>}
             </Card>
             <Card title="Quotations" actions={<Link className="btn" href={`/leads/${lead.id}/quotations/new`}><Plus size={16} aria-hidden /> New quotation</Link>} flush>
               {p.quotations.length ? <ul className="divide-y divide-line">{p.quotations.map((q: any) => { const st = q.expired ? 'expired' : q.status; return <li key={q.id}><Link href={`/quotations/${q.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span><span className="font-medium">{q.label}</span><span className="block text-sm text-muted">{date(q.issue_date)}{q.viewed_at && `, opened ${when(q.viewed_at)}`}</span></span><span className="text-right"><span className="num font-semibold">{money(q.total_paise)}</span><span className="mt-1 block"><Badge tone={QUOTE_TONE[st]}>{plain(st)}</Badge></span></span></Link></li> })}</ul> : <Empty title="No quotation yet" />}
             </Card></>}
           {tab === 'billing' && <>
-            <Card title="Jobs" actions={!p.jobs.length && <button className="btn" onClick={() => router.post(`/leads/${lead.id}/jobs`)}>Book without a quotation</button>} flush>
+            <Card title="Jobs" actions={!p.jobs.some((j: any) => j.status !== 'cancelled') && <button className="btn" onClick={() => router.post(`/leads/${lead.id}/jobs`)}>Book without a quotation</button>} flush>
               {p.jobs.length ? <ul className="divide-y divide-line">{p.jobs.map((j: any) => <li key={j.id}><Link href={`/jobs/${j.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{j.number}<span className="block text-sm font-normal text-muted">{j.loading_date ? `Loading ${date(j.loading_date)}` : 'No loading date'}</span></span><Badge tone="info">{plain(j.status)}</Badge></Link></li>)}</ul> : <Empty title="Not booked yet">A job starts by itself when the quotation is accepted.</Empty>}
             </Card>
             <Card title="Invoices" actions={<button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}><Plus size={16} aria-hidden /> New invoice</button>} flush>
@@ -83,7 +83,7 @@ export default function Show(p: any) {
           <Panels slots={leadSlots.filter(x => x.tab?.[0] === tab)} extras={p.extras} record={lead} />
         </div>
         <aside className="space-y-4">
-          <Card title="Next follow-up"><Input type="datetime-local" aria-label="Next follow-up" className="mt-0!" key={lead.next_follow_up_at} defaultValue={inputTime(lead.next_follow_up_at)} onBlur={e => e.target.value !== inputTime(lead.next_follow_up_at) && quick({ next_follow_up_at: e.target.value || null })} />{lead.next_follow_up_at && <p className="mt-2">{when(lead.next_follow_up_at)} <Due at={lead.next_follow_up_at} /></p>}</Card>
+          <Card title="Next follow-up"><Input type="datetime-local" aria-label="Next follow-up" className="mt-0!" key={lead.next_follow_up_at} defaultValue={inputTime(lead.next_follow_up_at)} onBlur={e => !e.target.validity.badInput && e.target.value !== inputTime(lead.next_follow_up_at) && quick({ next_follow_up_at: e.target.value || null })} />{lead.next_follow_up_at && <p className="mt-2">{when(lead.next_follow_up_at)} <Due at={lead.next_follow_up_at} /></p>}</Card>
           <Card title="Lead"><dl className="space-y-3">
             <div><dt className="text-sm text-muted">Owner</dt><dd>{user.manage ? <Select aria-label="Owner" value={lead.owner_id ?? ''} onChange={e => router.post(`/leads/${lead.id}/owner`, { owner_id: e.target.value || null }, opt)}><option value="">No owner</option>{lookups.users.filter(u => u.active || u.id === lead.owner_id).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select> : userName(lookups.users, lead.owner_id)}</dd></div>
             {row('Move', [lead.pickup_city, lead.drop_city].filter(Boolean).join(' to '))}{row('Date and size', [shortDate(lead.move_date), lead.home_size].filter(Boolean).join(', '))}{row('Value', lead.value_paise ? compact(lead.value_paise) : '')}{row('Source', lookups.sources.find(s => s.id === lead.source_id)?.name)}

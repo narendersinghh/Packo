@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\MarkWhatsAppRead;
+use App\Models\AiAgent;
+use App\Models\AiTurn;
 use App\Models\AuditLog;
 use App\Models\Lead;
 use App\Models\Source;
@@ -10,6 +12,8 @@ use App\Models\WaChat;
 use App\Models\WaMessage;
 use App\Models\WaReply;
 use App\Models\WaTemplate;
+use App\Services\Ai;
+use App\Services\Handover;
 use App\Services\Leads;
 use App\Services\WhatsApp;
 use App\Support\Tenant;
@@ -96,8 +100,22 @@ class InboxController extends Controller
             'name' => $lead?->name ?? $chat->name ?? ($chat->phone ? '+'.$chat->phone : 'Hidden number'),
             'lead' => $lead ? [...$lead->only('id', 'number', 'name', 'stage_id', 'owner_id'), 'open' => $user->seesAll() || $lead->owner_id === $user->id] : null,
             'blocked' => WhatsApp::blocked($chat, $lead),
+            'ai_ready' => $chat->mode === 'person' && $lead && self::aiReady(), 'suggested' => $chat->mode === 'ai' ? self::suggested($chat) : null,
             ...self::messages($chat),
         ];
+    }
+
+    private static function aiReady(): bool
+    {
+        return AiAgent::current()->active && ! Ai::problem();
+    }
+
+    /** The AI's answer that waits for a person to approve it. */
+    private static function suggested(WaChat $chat): ?array
+    {
+        $turn = AiTurn::where(['chat_id' => $chat->id, 'status' => 'waiting'])->with(['chat', 'lead:id,name', 'message:id,type,body'])->latest('id')->first();
+
+        return $turn ? SuggestedReplyController::row($turn) : null;
     }
 
     private static function messages(WaChat $chat, ?int $before = null): array
@@ -223,7 +241,16 @@ class InboxController extends Controller
 
     public function mode(Request $request, WaChat $chat): RedirectResponse
     {
-        $this->mine($chat)->update($request->validate(['mode' => ['required', Rule::in(['person', 'bot', 'ai'])]]));
+        $mode = $request->validate(['mode' => ['required', Rule::in(['person', 'ai'])]])['mode'];
+        $this->mine($chat);
+        if ($mode === 'person') {
+            // Also ends the bot's questions and drops an answer that waits for approval.
+            Handover::release($chat, 'person');
+        } elseif (self::aiReady()) {
+            $chat->update(['mode' => 'ai']);
+        } else {
+            return back()->with('error', Ai::problem() ?? 'The AI agent is switched off. A manager can switch it on under AI.');
+        }
 
         return back();
     }

@@ -34,7 +34,7 @@ export default function Survey({ survey, library }: { survey: any; library: { id
       <Card className="mb-4"><div className="grid gap-3 sm:grid-cols-4">
         <Field label="How"><Select value={f.data.mode} onChange={e => f.setData('mode', e.target.value)}><option value="visit">Home visit</option><option value="video">Video call</option><option value="photos">From photos</option></Select></Field>
         <Field label="When"><Input type="datetime-local" value={f.data.scheduled_at} onChange={e => f.setData('scheduled_at', e.target.value)} /></Field>
-        <Field label="Who"><Select value={f.data.surveyor_id} onChange={e => f.setData('surveyor_id', e.target.value)}><option value="">Not decided</option>{lookups.users.filter(u => u.active).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
+        <Field label="Who"><Select value={f.data.surveyor_id} onChange={e => f.setData('surveyor_id', e.target.value)}><option value="">Not decided</option>{lookups.users.filter(u => u.active || u.id === survey.surveyor_id).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
         <Field label="Status"><Select value={f.data.status} onChange={e => f.setData('status', e.target.value)}><option value="scheduled">Planned</option><option value="done">Done</option><option value="cancelled">Cancelled</option></Select></Field>
       </div></Card>
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">

@@ -52,7 +52,8 @@ export const when = (v?: string | null) => {
   if (day === plus(-1).slice(0, 10)) return `Yesterday, ${time(v)}`
   return `${shortDate(v)}, ${time(v)}`
 }
-export const isPast = (v?: string | null) => !!v && parse(v).getTime() < Date.now()
+/** A date without a time is past only when that whole day is over. */
+export const isPast = (v?: string | null) => !!v && (v.length === 10 ? v < today() : parse(v).getTime() < Date.now())
 
 const RUPEES = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
 export const money = (paise?: number | null) => {

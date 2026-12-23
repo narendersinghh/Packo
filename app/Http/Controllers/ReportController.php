@@ -81,8 +81,8 @@ class ReportController extends Controller
     private function money(): array
     {
         $invoices = fn () => $this->visible(Invoice::where(['type' => 'invoice', 'status' => 'issued']));
-        $age = $invoices()->where('balance_paise', '>', 0)->toBase()->selectRaw("case when due_date is null or due_date >= curdate() then 'not_due' when due_date >= date_sub(curdate(), interval 7 day) then '1_7'
-            when due_date >= date_sub(curdate(), interval 30 day) then '8_30' else '30_plus' end as bucket, sum(balance_paise) as amount, count(*) as total")->groupBy('bucket')->get();
+        $age = $invoices()->where('balance_paise', '>', 0)->toBase()->selectRaw("case when due_date is null or due_date >= ? then 'not_due' when due_date >= ? then '1_7'
+            when due_date >= ? then '8_30' else '30_plus' end as bucket, sum(balance_paise) as amount, count(*) as total", array_map(fn ($days) => today()->subDays($days)->toDateString(), [0, 7, 30]))->groupBy('bucket')->get();
         $from = today()->startOfMonth()->subMonths(5);
         $billed = $invoices()->where('issue_date', '>=', $from)->toBase()->selectRaw("date_format(issue_date, '%Y-%m') as m, sum(total_paise) as amount")->groupBy('m')->pluck('amount', 'm');
         $credited = $this->visible(Invoice::where(['type' => 'credit_note', 'status' => 'issued']))->where('issue_date', '>=', $from)->toBase()->selectRaw("date_format(issue_date, '%Y-%m') as m, sum(total_paise) as amount")->groupBy('m')->pluck('amount', 'm');

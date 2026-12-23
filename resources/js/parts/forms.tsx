@@ -76,7 +76,7 @@ export function PaymentForm({ leadId, invoice, unallocated = 0, onClose }: { lea
         <Field label="Paid by"><Select value={f.data.mode} onChange={e => f.setData('mode', e.target.value)}>{Object.entries(MODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
         <Field label="Date" error={f.errors.received_on}><Input type="date" max={today()} value={f.data.received_on} onChange={e => f.setData('received_on', e.target.value)} /></Field>
         <Field label="Reference" error={f.errors.reference}><Input value={f.data.reference} onChange={e => f.setData('reference', e.target.value)} /></Field>
-        <Field label="Notes" className="sm:col-span-2"><Input value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
+        <Field label="Notes" className="sm:col-span-2" error={f.errors.notes}><Input value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
       </div>
     </Modal>
   )

@@ -14,6 +14,7 @@ use App\Models\Quotation;
 use App\Models\Task;
 use App\Models\TaxRule;
 use App\Support\India;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -25,12 +26,13 @@ class Billing
     }
 
     /** Copy the chosen tax rule onto each line, so later rule changes never alter an old document. */
-    public static function withTax(array $lines, string $date): array
+    public static function withTax(array $lines, string $date, ?Collection $charged = null): array
     {
-        $rules = TaxRule::validOn($date)->get()->keyBy('id');
+        $rules = $charged ?? TaxRule::validOn($date)->get()->keyBy('id');
+        $message = $charged ? 'Use only the tax rules that are on the original invoice.' : 'Choose a tax rule that applies on the document date for every line.';
 
-        return array_map(function ($line) use ($rules) {
-            $rule = $rules->get($line['tax_rule_id'] ?? 0) ?? self::fail('lines', 'Choose a tax rule that applies on the document date for every line.');
+        return array_map(function ($line) use ($rules, $message) {
+            $rule = $rules->get($line['tax_rule_id'] ?? 0) ?? self::fail('lines', $message);
 
             return [
                 'description' => $line['description'], 'qty' => $line['qty'], 'unit' => $line['unit'] ?? null, 'rate_paise' => (int) $line['rate_paise'],
@@ -39,8 +41,19 @@ class Billing
         }, array_values($lines));
     }
 
+    /** The tax as it was charged on an issued invoice. A credit note must reverse exactly that, even when the rule has changed since. */
+    public static function chargedRules(Invoice $invoice): Collection
+    {
+        $lines = $invoice->lines()->whereNotNull('tax_rule_id')->get()->unique('tax_rule_id');
+        $names = TaxRule::whereIn('id', $lines->pluck('tax_rule_id'))->pluck('name', 'id');
+
+        return $lines->map(fn ($l) => (object) ['id' => $l->tax_rule_id, 'name' => $names[$l->tax_rule_id] ?? $l->tax_note, 'sac' => $l->sac, 'rate' => $l->tax_rate, 'mode' => $l->tax_mode, 'note' => $l->tax_note, 'confirmed' => true])->keyBy('id');
+    }
+
     public static function accept(Quotation $quotation, string $name, ?string $ip): Move
     {
+        $name = mb_substr($name, 0, 120);
+
         return DB::transaction(function () use ($quotation, $name, $ip) {
             $lead = Lead::lockForUpdate()->findOrFail($quotation->lead_id);
             $quotation = Quotation::lockForUpdate()->findOrFail($quotation->id);
@@ -74,6 +87,8 @@ class Billing
     public static function issue(Invoice $invoice): void
     {
         DB::transaction(function () use ($invoice) {
+            // The lead first, as everywhere that money moves, so that nobody uses the same advance or credits the same invoice at this moment.
+            Lead::lockForUpdate()->findOrFail($invoice->lead_id);
             $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
             if ($invoice->status !== 'draft') {
                 self::fail('status', 'This document is already issued.');
@@ -86,9 +101,15 @@ class Billing
             if ($invoice->total_paise <= 0) {
                 self::fail('status', 'The total must be more than zero.');
             }
-            $rules = $invoice->lines()->pluck('tax_rule_id');
-            if ($rules->contains(null) || TaxRule::whereIn('id', $rules)->where('confirmed', false)->exists()) {
-                self::fail('status', 'A tax rule on this document is not confirmed yet. An admin can confirm it in Settings, Tax rules, after checking with your accountant.');
+            // A credit note repeats the tax of an invoice that was checked when it was issued.
+            if ($invoice->type === 'invoice') {
+                $rules = $invoice->lines()->pluck('tax_rule_id')->unique();
+                if ($rules->contains(null) || TaxRule::whereIn('id', $rules)->where('confirmed', false)->exists()) {
+                    self::fail('status', 'A tax rule on this document is not confirmed yet. An admin can confirm it in Settings, Tax rules, after checking with your accountant.');
+                }
+                if (TaxRule::validOn(today()->toDateString())->whereIn('id', $rules)->count() < $rules->count()) {
+                    self::fail('status', 'A tax rule on this invoice does not apply today. Choose a current one and save the draft first.');
+                }
             }
             if (! $seller['gstin'] && $invoice->cgst_paise + $invoice->sgst_paise + $invoice->igst_paise > 0) {
                 self::fail('status', $branch ? "GST cannot be charged from {$branch->name} without its own GSTIN. Add it in Settings, Branches." : 'GST cannot be charged without a company GSTIN. Add it in Settings.');
@@ -103,6 +124,10 @@ class Billing
                 if ($invoice->total_paise > $original->total_paise - $original->creditedPaise()) {
                     self::fail('status', 'A credit note cannot be more than what is left on the invoice.');
                 }
+            }
+            // A draft that waited keeps the same number of days to pay.
+            if ($invoice->due_date?->lt(today())) {
+                $invoice->due_date = today()->addDays(max(0, (int) $invoice->issue_date->diffInDays($invoice->due_date)));
             }
             // The number and date are fixed together, so numbers stay in date order.
             $invoice->update(['status' => 'issued', 'issued_at' => now(), 'issue_date' => today(), 'balance_paise' => $invoice->type === 'invoice' ? $invoice->total_paise : 0,

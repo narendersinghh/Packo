@@ -39,7 +39,7 @@ function QuickSearch() {
   useEffect(() => {
     if (q.trim().length < 2) { setHits(null); return }
     const c = new AbortController()
-    const t = setTimeout(() => fetch(`/leads/search?q=${encodeURIComponent(q.trim())}`, { headers: { Accept: 'application/json' }, signal: c.signal }).then(r => (r.ok ? r.json() : [])).then(setHits).catch(() => {}), 220)
+    const t = setTimeout(() => fetch(`/leads/search?q=${encodeURIComponent(q.trim())}`, { headers: { Accept: 'application/json' }, signal: c.signal }).then(r => (r.ok ? r.json() : null)).then(setHits).catch(() => {}), 220)
     return () => { clearTimeout(t); c.abort() }
   }, [q])
   useEffect(() => {
