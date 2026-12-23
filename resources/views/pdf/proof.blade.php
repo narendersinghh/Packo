@@ -17,7 +17,7 @@
     <td width="55%"><span class="cap">Signature of the receiver</span><br>@if ($signature)<img src="{{ $signature }}" style="width: 80mm; border: 0.2mm solid #b8c4c9;">@else Signed on paper, see the photo.@endif</td>
     <td class="r">For <b>{{ $company->legal_name ?: $company->name }}</b><br>@if ($proof->taken_by)<span class="cap">Taken by {{ $proof->taken_by }}</span>@endif</td>
 </tr></table>
-@if ($proof->created_at->diffInMinutes($proof->signed_at, true) > 15)<p class="cap">Time of signing from the phone. Received by the office {{ $proof->created_at->format('d M Y, g:i A') }}.</p>@endif
+@if ($signature && $proof->created_at->diffInMinutes($proof->signed_at, true) > 15)<p class="cap">Time of signing from the phone. Received by the office {{ $proof->created_at->format('d M Y, g:i A') }}.</p>@endif
 @if ($photos->isNotEmpty())
     <div class="gap"></div><p class="cap">Photos</p>
     <table>@foreach ($photos->chunk(2) as $row)<tr>@foreach ($row as $src)<td width="50%"><img src="{{ $src }}" style="max-width: 85mm; max-height: 70mm;"></td>@endforeach</tr>@endforeach</table>

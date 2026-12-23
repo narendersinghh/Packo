@@ -118,7 +118,7 @@ function crew(page: HTMLElement) {
           const r = await fetch(e.url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf }, signal: stop.signal })
           offline = false
           if (r.ok) { await remove(e); if (!e.quiet) sent++; continue }
-          if (r.status === 419 && !renewed) { renewed = true; if (await renew()) continue; break }
+          if (r.status === 419 && !renewed) { renewed = true; if (await renew()) continue; offline = !pin; break }
           if (r.status === 401) { pin = true; break }
           if (r.status === 419 || r.status === 429 || r.status >= 500) { offline = true; break }
           const answer = await r.json().catch(() => ({}))

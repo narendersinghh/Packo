@@ -20,6 +20,8 @@ Each feature lives in its own files and plugs into the app. This keeps people wh
 - `Mailer::send($lead, $subject, $body)` sends email
 - `Automations::fire('trigger', $lead, [...])` tells the automations that something happened
 - `Leads::create([...])` is the only way to make a lead; `Leads::moveTo()` the only way to change its stage
+- `Moving::setStatus($move, 'loaded')` is the only way to change the status of a job; it announces a delivery once
+- `JobClaims::settledPaise($move)` gives what damage claims cost on a job
 - `App\Events\WhatsAppReceived` fires for every message from a customer
 
 ## Rules
