@@ -25,7 +25,7 @@ class Pdf
             $pdf->SetWatermarkText($data['watermark'], 0.08);
             $pdf->showWatermarkText = true;
         }
-        $pdf->WriteHTML(view($view, [...$data, 'company' => $company, 'logo' => Brand::logoData($company), 'ink' => Brand::ink($company)])->render());
+        $pdf->WriteHTML(view($view, [...$data, 'company' => $company, 'logo' => Brand::logoData($company)])->render());
 
         return $pdf->Output('', 'S');
     }

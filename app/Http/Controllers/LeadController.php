@@ -215,6 +215,7 @@ class LeadController extends Controller
     {
         $this->allow($lead);
         $lead->log('note', $request->validate(['body' => 'required|string|max:5000'])['body']);
+        AuditLog::record('added a note', $lead);
 
         return back();
     }

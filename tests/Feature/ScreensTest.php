@@ -28,12 +28,12 @@ class ScreensTest extends TestCase
             $urls = ['/', '/?period=today', '/leads', '/leads?view=board', '/leads?sort=follow_up&follow=overdue', '/leads?q=9000', '/leads?sort=value&from=2020-01-01', '/tasks', '/tasks?show=late', '/calendar', '/quotations', '/quotations?status=expired',
                 '/jobs', '/invoices', '/invoices?status=overdue', '/payments', '/reports', '/reports?tab=calls', '/reports?tab=money', '/security',
                 "/leads/{$lead->id}", "/leads/{$lead->id}/quotations/new", '/quotations/'.Quotation::where('lead_id', $lead->id)->value('id'), '/jobs/'.Move::where('lead_id', $lead->id)->value('id'),
-                '/surveys/'.Survey::where('lead_id', $lead->id)->value('id'), ...($user->can('manage') ? ['/leads/export'] : []), ...($role === 'admin' ? ['/team', '/settings', '/design', '/audit'] : [])];
+                '/surveys/'.Survey::where('lead_id', $lead->id)->value('id'), ...($user->can('manage') ? ['/leads/export'] : []), ...($role === 'admin' ? ['/team', '/settings', '/design', '/logs', '/logs/errors'] : [])];
             foreach ($urls as $url) {
                 $this->assertSame(200, $this->get($url)->getStatusCode(), "{$role} {$url}");
             }
             if ($role !== 'admin') {
-                foreach (['/team', '/settings', '/audit'] as $url) {
+                foreach (['/team', '/settings', '/logs', '/logs/errors'] as $url) {
                     $this->assertSame(403, $this->get($url)->getStatusCode(), "{$role} {$url}");
                 }
             }

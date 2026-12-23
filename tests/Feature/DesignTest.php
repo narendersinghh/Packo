@@ -12,7 +12,7 @@ class DesignTest extends TestCase
 {
     private function look(array $more = []): array
     {
-        return [...Brand::DEFAULTS, 'name' => 'Sharma Movers', 'color' => '#1d4ed8', 'accent' => '#fbbf24', 'menu' => '#172554', 'font' => 'poppins', 'heading' => 'lora', 'corners' => 'round', 'look' => 'auto', ...$more];
+        return [...Brand::DEFAULTS, 'name' => 'Sharma Movers', 'corners' => 'round', 'look' => 'auto', ...$more];
     }
 
     private function picture(): UploadedFile
@@ -35,7 +35,7 @@ class DesignTest extends TestCase
         [$w, $h] = getimagesizefromstring($logo = Storage::disk('local')->get($company->logo_path));
         $this->assertSame([480, 160], [$w, $h]);
         $this->assertSame(127, imagecolorat(imagecreatefromstring($logo), 5, 5) >> 24, 'The see-through background is kept.');
-        $this->get('/')->assertSee('--brand:#1d4ed8', false)->assertSee('data-menu', false)->assertSee("'Poppins'", false);
+        $this->get('/')->assertSee('data-corners="round"', false);
         $this->get('/settings/logo')->assertOk()->assertHeader('Content-Type', 'image/png');
 
         auth()->logout();
@@ -63,7 +63,7 @@ class DesignTest extends TestCase
 
     public function test_only_safe_values_and_only_admins(): void
     {
-        foreach (['color' => 'red;}body{display:none', 'menu' => '#12345', 'font' => 'evil', 'corners' => 'wavy', 'look' => 'neon', 'name' => ''] as $field => $value) {
+        foreach (['corners' => 'wavy', 'look' => 'neon', 'name' => ''] as $field => $value) {
             $this->post('/design', $this->look([$field => $value]))->assertSessionHasErrors($field);
         }
         $this->post('/design', $this->look(['logo' => UploadedFile::fake()->createWithContent('logo.png', '<svg onload="alert(1)"/>')]))->assertSessionHasErrors('logo');
@@ -71,14 +71,12 @@ class DesignTest extends TestCase
         $this->post('/design', $this->look())->assertForbidden();
     }
 
-    public function test_brand_colour_on_paper_is_always_readable(): void
+    public function test_colours_and_fonts_are_the_same_for_every_company(): void
     {
         $company = Company::firstOrFail();
-        foreach (['#ffff00', '#ffffff', '#fbbf24', '#1d4ed8', '#000000'] as $color) {
-            $company->settings = ['brand' => ['color' => $color]];
-            $rgb = array_map(fn ($c) => ($c = hexdec($c) / 255) <= 0.04045 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4, str_split(substr(Brand::ink($company), 1), 2));
-            $this->assertGreaterThanOrEqual(4.5, 1.05 / (0.2126 * $rgb[0] + 0.7152 * $rgb[1] + 0.0722 * $rgb[2] + 0.05), $color);
-        }
-        $this->assertSame('#1d4ed8', (fn () => Brand::ink(tap($company, fn ($c) => $c->settings = ['brand' => ['color' => '#1d4ed8']])))());
+        $company->update(['settings' => ['brand' => ['color' => '#1d4ed8', 'font' => 'poppins', 'corners' => 'square']]]);
+        $this->post('/design', $this->look(['color' => '#ff0000', 'font' => 'lora']))->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing(['corners' => 'round', 'look' => 'auto'], $company->fresh()->settings['brand']);
+        $this->get('/')->assertDontSee('#1d4ed8')->assertDontSee('#ff0000');
     }
 }

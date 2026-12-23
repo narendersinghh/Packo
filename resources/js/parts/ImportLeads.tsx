@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
 import { useState } from 'react'
-import { useShared } from '../lib'
+import { useShared, xsrf } from '../lib'
 import { Field, Input, Modal, Note, Select } from '../ui'
 
 const FIELDS: [string, string, RegExp][] = [['name', 'Name', /name|customer/i], ['phone', 'Phone', /phone|mobile|contact|number/i], ['email', 'Email', /mail/i], ['pickup_city', 'Pickup city', /from|pickup|origin|city/i], ['drop_city', 'Drop city', /to$|drop|dest/i],
@@ -20,7 +20,6 @@ export function parseCsv(text: string): string[][] {
   row.push(cell); rows.push(row)
   return rows.filter(r => r.some(x => x.trim()))
 }
-const xsrf = () => decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
 
 export default function ImportLeads({ onClose }: { onClose: () => void }) {
   const { lookups } = useShared()

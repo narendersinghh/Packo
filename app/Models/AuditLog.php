@@ -17,7 +17,7 @@ class AuditLog extends Record
         }
         self::create([
             'user_id' => auth()->id(), 'action' => $action, 'changes' => $changes,
-            'summary' => $summary ?? ($subject?->number ?? $subject?->name ?? $subject?->title),
+            'summary' => $summary ?? ($subject && method_exists($subject, 'auditName') ? $subject->auditName() : null),
             'subject_type' => $subject ? class_basename($subject) : null, 'subject_id' => $subject?->getKey(),
             'ip' => app()->runningInConsole() ? null : request()->ip(),
         ]);

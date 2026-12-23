@@ -2,7 +2,7 @@ import { cx } from '../lib'
 
 /** The Packo logo and tagline. The same for every company. Its twin for plain pages is resources/views/logo.blade.php. */
 export const PackoLogo = () => (
-  <span className="flex items-center gap-2.5"><img src="/icon.svg" alt="" width={40} height={40} /><span><span className="packo-name block text-xl leading-tight font-bold">Packo</span><span className="packo-name block text-[0.8125rem] leading-tight text-muted">Every move, on track</span></span></span>
+  <span className="flex items-center gap-2.5"><img src="/icon.svg" alt="" width={40} height={40} /><span><span className="block text-xl leading-tight font-bold">Packo</span><span className="block text-[0.8125rem] leading-tight text-muted">Every move, on track</span></span></span>
 )
 
 /** The company's own name and logo, always below Packo's and never in its place. */

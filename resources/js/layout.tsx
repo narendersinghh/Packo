@@ -1,7 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { BarChart3, CalendarDays, CheckSquare, ClipboardList, Copy, FileText, History, House, LogOut, Menu, Moon, Palette, Plus, Search, Settings, ShieldCheck, Sun, Truck, Users, UsersRound, Wallet, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { applyTheme, cx, loadFonts, useShared, type Lead } from './lib'
+import { cx, useShared, type Lead } from './lib'
+import Guard from './parts/Guard'
 import LeadForm from './parts/LeadForm'
 import { CompanyTag, PackoLogo } from './parts/Logo'
 import { Modal, Note } from './ui'
@@ -10,7 +11,7 @@ const NAV: { group: string; items: [string, string, typeof House, ('admin' | und
   { group: 'Work', items: [['/', 'Dashboard', House], ['/leads', 'Leads', Users], ['/tasks', 'Tasks', CheckSquare], ['/calendar', 'Calendar', CalendarDays]] },
   { group: 'Moving', items: [['/quotations', 'Quotations', ClipboardList], ['/jobs', 'Jobs', Truck]] },
   { group: 'Money', items: [['/invoices', 'Invoices', FileText], ['/payments', 'Payments', Wallet]] },
-  { group: 'Manage', items: [['/reports', 'Reports', BarChart3], ['/team', 'Team', UsersRound, 'admin'], ['/design', 'Design', Palette, 'admin'], ['/settings', 'Settings', Settings, 'admin'], ['/audit', 'Audit log', History, 'admin']] },
+  { group: 'Manage', items: [['/reports', 'Reports', BarChart3], ['/team', 'Team', UsersRound, 'admin'], ['/design', 'Design', Palette, 'admin'], ['/settings', 'Settings', Settings, 'admin'], ['/logs', 'Logs', History, 'admin']] },
 ]
 
 function Progress() {
@@ -86,7 +87,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false)
   const [adding, setAdding] = useState(false)
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
-  useEffect(() => { applyTheme(company.theme); if (company.theme.webFonts) loadFonts() }, [JSON.stringify(company.theme)])
+  useEffect(() => { document.documentElement.dataset.corners = company.theme.corners }, [company.theme.corners])
   useEffect(() => { setMenu(false); setAdding(false) }, [url.split('?')[0]])
   const flip = () => { document.documentElement.classList.toggle('dark', !dark); localStorage.theme = dark ? 'light' : 'dark'; setDark(!dark) }
   const path = url.split('?')[0]
@@ -97,7 +98,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <Progress />
       <a href="#main" className="btn-primary fixed top-2 left-2 z-50 -translate-y-20 focus:translate-y-0">Skip to content</a>
       {menu && <button aria-label="Close menu" className="fixed inset-0 z-30 bg-black/45 lg:hidden" onClick={() => setMenu(false)} />}
-      <aside className={cx('fixed inset-y-0 left-0 z-40 menu flex w-60 flex-col overflow-y-auto border-r border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:visible lg:translate-x-0', menu ? 'visible' : 'invisible -translate-x-full')}>
+      <aside className={cx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:visible lg:translate-x-0', menu ? 'visible' : 'invisible -translate-x-full')}>
         <Link href="/" className="shrink-0 px-4 pt-4"><PackoLogo /></Link>
         <CompanyTag name={company.name} logo={company.theme.logo} className="mx-4 mt-3 mb-4 shrink-0" />
         <nav aria-label="Main" className="flex-1 px-2.5">
@@ -129,7 +130,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <QuickSearch />
           <button className="btn-accent ml-auto" onClick={() => setAdding(true)}><Plus size={18} aria-hidden /><span className="max-sm:sr-only">New lead</span></button>
         </header>
-        <main id="main" className="flex-1">{children}</main>
+        <main id="main" className="flex-1"><Guard page={path}>{children}</Guard></main>
       </div>
       {adding && <LeadForm onClose={() => setAdding(false)} />}
       <Flash />

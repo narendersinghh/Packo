@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Lead;
 use App\Models\Lr;
 use App\Models\Move;
@@ -109,6 +110,8 @@ class JobController extends Controller
                 PackingItem::create([...collect($item)->only(['contents', 'qty', 'material', 'condition', 'loaded', 'delivered'])->all(), 'move_id' => $move->id, 'position' => $i + 1]);
             }
         });
+
+        AuditLog::record('saved packing list', $move, null, "{$move->number}: ".count($items).' packages');
 
         return back()->with('success', 'Packing list saved.');
     }

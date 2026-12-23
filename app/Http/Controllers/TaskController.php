@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\Lead;
 use App\Models\Move;
@@ -91,6 +92,9 @@ class TaskController extends Controller
     {
         $due = $request->validate(['due_at' => 'required|date|after:now'])['due_at'];
         $count = Task::where(['assignee_id' => auth()->id(), 'status' => 'pending'])->where('due_at', '<', now())->update(['due_at' => Carbon::parse($due)]);
+        if ($count) {
+            AuditLog::record('moved late tasks', null, null, "{$count} tasks");
+        }
 
         return back()->with('success', "{$count} late tasks moved.");
     }

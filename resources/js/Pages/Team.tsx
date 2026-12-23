@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { plain, useShared } from '../lib'
 import { Badge, Card, Check, Confirm, Field, Input, Modal, Note, Page, Select, Table } from '../ui'
 
-const ROLES: [string, string][] = [['admin', 'Everything, including team, settings and the audit log'], ['manager', 'All leads, jobs and money. No team or settings'], ['sales', 'Only their own leads and the work on them']]
+const ROLES: [string, string][] = [['admin', 'Everything, including team, settings and logs'], ['manager', 'All leads, jobs and money. No team or settings'], ['sales', 'Only their own leads and the work on them']]
 
 function PersonForm({ person, onClose }: { person?: any; onClose: () => void }) {
   const f = useForm({ name: person?.name ?? '', email: person?.email ?? '', phone: person?.phone ?? '', role: person?.role ?? 'sales', in_rotation: person?.in_rotation ?? true, ...(person ? { active: person.active } : {}) } as Record<string, any>)

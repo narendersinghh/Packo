@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Audited;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Call extends Record
 {
+    use Audited;
+
     protected $casts = ['started_at' => 'datetime'];
 
     public const OUTCOMES = ['connected', 'no_answer', 'busy', 'switched_off', 'wrong_number'];

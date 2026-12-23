@@ -15,7 +15,7 @@ class AccessTest extends TestCase
     public function test_guests_are_sent_to_sign_in(): void
     {
         auth()->logout();
-        foreach (['/', '/leads', '/invoices', '/settings', '/team', '/audit', '/reports'] as $url) {
+        foreach (['/', '/leads', '/invoices', '/settings', '/team', '/logs', '/logs/errors', '/reports'] as $url) {
             $this->get($url)->assertRedirect('/login');
         }
     }
@@ -52,7 +52,7 @@ class AccessTest extends TestCase
         $theirs = $this->lead(['phone' => '9000000002', 'name' => 'Other', 'owner_id' => $this->admin->id]);
         $this->on($this->sales);
         $this->get("/leads/{$mine->id}")->assertOk();
-        foreach (["/leads/{$theirs->id}", '/team', '/settings', '/audit', '/leads/export'] as $url) {
+        foreach (["/leads/{$theirs->id}", '/team', '/settings', '/logs', '/logs/errors', '/leads/export'] as $url) {
             $this->get($url)->assertForbidden();
         }
         $this->post("/leads/{$theirs->id}/note", ['body' => 'x'])->assertForbidden();
@@ -141,7 +141,7 @@ class AccessTest extends TestCase
     {
         $lead = $this->lead();
         foreach (['/', '/?period=year', '/leads', '/leads?view=board', '/leads?q=900&follow=today&sort=value', "/leads/{$lead->id}", '/tasks', '/tasks?who=team&show=done', '/calendar', '/quotations', "/leads/{$lead->id}/quotations/new",
-            '/jobs', '/invoices', '/invoices?status=overdue', '/payments', '/reports', '/reports?tab=calls', '/reports?tab=money', '/team', '/settings', '/audit', '/security', '/leads/export'] as $url) {
+            '/jobs', '/invoices', '/invoices?status=overdue', '/payments', '/reports', '/reports?tab=calls', '/reports?tab=money', '/team', '/settings', '/logs', '/logs/errors', '/security', '/leads/export'] as $url) {
             $this->get($url)->assertOk();
         }
     }

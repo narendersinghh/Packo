@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AuditLog;
 use App\Models\CustomField;
 use App\Models\Lead;
 use App\Models\LibraryItem;
@@ -165,15 +164,5 @@ class SettingsController extends Controller
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->response($path, 'logo', ['Content-Type' => str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg']);
-    }
-
-    public function audit(Request $request): Response
-    {
-        $f = $request->validate(['user' => 'nullable|integer', 'q' => 'nullable|string|max:60']);
-        $page = AuditLog::with('user:id,name')->when($f['user'] ?? null, fn ($q, $v) => $q->where('user_id', $v))
-            ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('action', 'like', $this->like($v))->orWhere('summary', 'like', $this->like($v))->orWhere('subject_type', 'like', $this->like($v))))
-            ->latest('id')->paginate(50);
-
-        return Inertia::render('Audit', ['filters' => (object) $f, 'entries' => $this->page($page, fn ($a) => $a->toArray())]);
     }
 }

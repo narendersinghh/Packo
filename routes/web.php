@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers as C;
+use App\Http\Middleware\RecordOpened;
 use Illuminate\Support\Facades\Route;
 
 // Customer pages: no sign-in, opened with a private link.
@@ -15,7 +16,9 @@ Route::middleware('auth')->group(function () {
     Route::get('security', [C\SecurityController::class, 'show']);
     Route::delete('security/sessions', [C\SecurityController::class, 'endSessions'])->middleware('password.confirm');
 
-    Route::middleware('two-factor')->group(function () {
+    Route::post('errors', [C\LogController::class, 'report'])->middleware('throttle:20,1');
+
+    Route::middleware(['two-factor', RecordOpened::class])->group(function () {
         Route::get('/', C\DashboardController::class);
         Route::post('availability', [C\TeamController::class, 'availability']);
 
@@ -127,6 +130,11 @@ Route::middleware('auth')->group(function () {
         });
         Route::get('design', [C\DesignController::class, 'show'])->middleware('can:admin');
         Route::post('design', [C\DesignController::class, 'save'])->middleware('can:admin');
-        Route::get('audit', [C\SettingsController::class, 'audit'])->middleware('can:admin');
+        Route::controller(C\LogController::class)->prefix('logs')->middleware('can:admin')->group(function () {
+            Route::get('/', 'activity');
+            Route::get('errors', 'errors');
+            Route::post('errors/{error}', 'solve')->whereNumber('error');
+        });
+        Route::redirect('audit', '/logs');
     });
 });

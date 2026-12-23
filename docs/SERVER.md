@@ -68,7 +68,7 @@ Every line should start with `ok`.
 |---|---|
 | Install the newest version | `packo-deploy` |
 | Go back to the version before | `packo-deploy --back` |
-| See errors | `journalctl -u packo-web -n 100` |
+| See errors | In Packo, open Logs, then Errors. If Packo itself does not open: `journalctl -u packo-web -n 100` |
 | Bring back a backup | `packo-restore --replace` |
 | Change email or other settings | edit `/srv/packo/shared/.env`, then `packo-deploy` |
 

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Audited;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Survey extends Record
 {
+    use Audited;
+
     protected $casts = ['scheduled_at' => 'datetime', 'total_cft' => 'float'];
 
     public function lead(): BelongsTo

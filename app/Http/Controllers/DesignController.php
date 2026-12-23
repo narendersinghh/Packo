@@ -15,17 +15,15 @@ class DesignController extends Controller
 {
     public function show(): Response
     {
-        return Inertia::render('Design', ['brand' => Brand::settings(app(Tenant::class)->company()), 'fonts' => Brand::fonts()]);
+        return Inertia::render('Design', ['brand' => Brand::settings(app(Tenant::class)->company())]);
     }
 
     public function save(Request $request): RedirectResponse
     {
-        $color = ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'];
         $data = $request->validate([
             'name' => 'required|string|max:120', 'logo' => 'nullable|file|max:4096|mimetypes:image/jpeg,image/png,image/webp', 'remove_logo' => 'boolean',
-            'color' => $color, 'accent' => $color, 'menu' => $color, 'font' => ['required', Rule::in(Brand::fontKeys())], 'heading' => ['required', Rule::in(Brand::fontKeys())],
             'corners' => ['required', Rule::in(Brand::CORNERS)], 'look' => ['required', Rule::in(Brand::LOOKS)],
-        ], ['*.regex' => 'Write the colour as # and 6 letters or digits, for example #1D4ED8.']);
+        ]);
         $company = app(Tenant::class)->company();
         $old = $company->logo_path;
         $path = $request->boolean('remove_logo') ? null : $old;

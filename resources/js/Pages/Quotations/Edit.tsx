@@ -1,12 +1,11 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import { FileText, Link2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { date, plain, telLink, useShared, waLink, when, type Line, type TaxRule } from '../../lib'
+import { date, plain, telLink, useShared, waLink, when, type Line, type TaxRule, xsrf } from '../../lib'
 import LineEditor, { blankLine, defaultRule } from '../../parts/LineEditor'
 import { QUOTE_TONE } from '../../parts/tones'
 import { Area, Badge, Card, Confirm, Field, Input, Modal, Money, Note, Page, Select } from '../../ui'
 
-const xsrf = () => decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
 
 function Calculator({ start, onUse, onClose }: { start: Record<string, any>; onUse: (l: any[]) => void; onClose: () => void }) {
   const [v, setV] = useState<Record<string, any>>({ km: '', cars: 0, bikes: 0, ...start })
