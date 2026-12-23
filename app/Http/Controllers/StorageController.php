@@ -87,9 +87,9 @@ class StorageController extends Controller
             }
             StorageRelease::create([...collect($data)->except('monthly_paise')->all(), 'stored_goods_id' => $goods->id, 'user_id' => auth()->id()]);
             $left = $goods->packages_left - $data['packages'];
+            // Months that started before the goods left still have to be paid, at the price until now.
+            StorageBilling::bill($goods->id, Carbon::parse($data['released_on'])->subDay());
             if ($left === 0) {
-                // Months that started before the goods left still have to be paid.
-                StorageBilling::bill($goods->id, Carbon::parse($data['released_on'])->subDay());
                 $goods->refresh()->update(['packages_left' => 0, 'status' => 'ended', 'ended_on' => $data['released_on'], 'next_bill_on' => null]);
             } else {
                 $goods->update(['packages_left' => $left, 'monthly_paise' => $data['monthly_paise'] ?? $goods->monthly_paise]);
