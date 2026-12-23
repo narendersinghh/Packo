@@ -2,7 +2,7 @@
 
 Staff call from their own SIM. Packo decides who to call next, and an optional Android app, Packo Calls, reports what happened.
 
-> **State of the app:** the code is written and has unit tests, but it has **not been compiled and has never run on a phone**. The computer it was written on has no Android tools. Move `docs/android-workflow.yml` to `.github/workflows/android.yml`: GitHub then runs the tests and builds the APK. Try that APK on one staff phone before anyone relies on it. The server side is tested.
+> **State of the app:** the code is written and has unit tests, but it has **not been compiled and has never run on a phone**. GitHub runs its tests and builds the APK (see "Android app" under Actions in the repository). Try that APK on one staff phone before anyone relies on it. The server side is tested.
 
 ## Next call (`/calls`)
 
