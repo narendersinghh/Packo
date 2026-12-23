@@ -28,6 +28,7 @@ Each feature lives in its own files and plugs into the app. This keeps people wh
 
 ## Rules
 
+- A page never sends data named `user`, `company`, `lookups`, `dueTasks`, `flash` or `errors`: the menu around it needs those.
 - Check permission for every record: `$this->allow($lead)` for anything that belongs to a lead, `$this->visible($query)` for lists, and `$this->own('table')` for ids in forms.
 - Money is whole paise. Times are shown in Indian time.
 - Pass only validated data to `create` and `update`.

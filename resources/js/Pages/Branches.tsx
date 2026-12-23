@@ -24,7 +24,7 @@ function Edit({ item, company, onClose }: { item: any; company: any; onClose: ()
   )
 }
 
-export default function Branches({ branches, people, company }: { branches: any[]; people: any[]; company: any }) {
+export default function Branches({ branches, people, office: company }: { branches: any[]; people: any[]; office: any }) {
   const { lookups } = useShared()
   const [edit, setEdit] = useState<any>(null)
   const [del, setDel] = useState<any>(null)

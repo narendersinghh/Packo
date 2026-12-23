@@ -8,6 +8,7 @@ use App\Models\Quotation;
 use App\Models\Survey;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** Opens every screen with a realistic amount of data, for every role. */
@@ -32,11 +33,31 @@ class ScreensTest extends TestCase
             foreach ($urls as $url) {
                 $this->assertSame(200, $this->get($url)->getStatusCode(), "{$role} {$url}");
             }
+            $this->openTheRest($user);
             if ($role !== 'admin') {
                 foreach (['/team', '/settings', '/logs', '/logs/errors', '/connections'] as $url) {
                     $this->assertSame(403, $this->get($url)->getStatusCode(), "{$role} {$url}");
                 }
             }
         }
+    }
+
+    /** Every address without an id in it, also ones added later. A page must not replace what the menu around it needs, or the screen goes blank. */
+    private function openTheRest(User $user): void
+    {
+        $opened = 0;
+        foreach (Route::getRoutes() as $route) {
+            if (! in_array('GET', $route->methods(), true) || $route->parameterNames() || ! in_array('auth', $route->gatherMiddleware(), true) || in_array($route->uri(), ['settings/logo'], true) || str_starts_with($route->uri(), 'user/')) {
+                continue;
+            }
+            $answer = $this->get('/'.ltrim($route->uri(), '/'));
+            $this->assertContains($answer->getStatusCode(), $user->isAdmin() ? [200, 302] : [200, 302, 403], "{$user->role} {$route->uri()}");
+            if ($answer->getStatusCode() === 200 && str_contains((string) $answer->headers->get('Content-Type'), 'text/html')) {
+                $props = $answer->viewData('page')['props'];
+                $this->assertTrue(isset($props['company']['theme'], $props['company']['name'], $props['user']['role'], $props['lookups']['users'], $props['dueTasks']), "{$route->uri()} replaces shared details.");
+                $opened++;
+            }
+        }
+        $this->assertGreaterThan(15, $opened);
     }
 }

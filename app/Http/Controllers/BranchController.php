@@ -26,7 +26,7 @@ class BranchController extends Controller
 
         return Inertia::render('Branches', [
             'branches' => Branch::orderBy('name')->get(), 'people' => User::inCompany()->where('active', true)->orderBy('name')->get(['id', 'name', 'branch_id']),
-            'company' => ['state_code' => $company->state_code, 'gstin' => $company->gstin, 'invoice_prefix' => $company->setting('invoice_prefix'), 'credit_note_prefix' => $company->setting('credit_note_prefix')],
+            'office' => ['state_code' => $company->state_code, 'gstin' => $company->gstin, 'invoice_prefix' => $company->setting('invoice_prefix'), 'credit_note_prefix' => $company->setting('credit_note_prefix')],
         ]);
     }
 
