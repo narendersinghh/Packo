@@ -19,7 +19,7 @@ class HookController extends Controller
         $c = Connection::withoutGlobalScopes()->where(['hook_hash' => hash('sha256', $token), 'provider' => $provider])->first();
         abort_unless($c, 404);
         app(Tenant::class)->set(Company::findOrFail($c->company_id));
-        if ($request->isMethod('GET')) {
+        if ($request->isMethod('GET') && ! $c->provider()->usesGet()) {
             return $c->provider()->challenge($request, $c);
         }
         abort_unless($c->active, 404);
@@ -34,6 +34,6 @@ class HookController extends Controller
         }
         $c->update(['last_event_at' => now()]);
 
-        return response('OK');
+        return $c->provider()->reply();
     }
 }

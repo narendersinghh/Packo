@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\Lr;
 use App\Models\Move;
 use App\Models\PackingItem;
+use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\Leads;
 use App\Services\Numbers;
@@ -96,6 +97,7 @@ class JobController extends Controller
             if (in_array($status, ['delivered', 'closed'], true)) {
                 Leads::reach($lead, 'won');
             }
+            Automations::fire('job_status', $lead, ['key' => "job:{$move->id}:{$status}", 'status' => $status]);
         });
 
         return back();
