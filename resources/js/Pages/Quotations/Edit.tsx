@@ -12,9 +12,10 @@ function Calculator({ start, onUse, onClose }: { start: Record<string, any>; onU
   const [msg, setMsg] = useState('')
   const box = (k: string, label: string, hint?: string) => <Field label={label} hint={hint}><Input inputMode="decimal" value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
   const run = async () => {
-    const r = await fetch('/quotations/calculate', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, +x || 0]))) })
-    const lines = r.ok ? await r.json() : null
-    if (!lines) setMsg('Check the numbers and try again.')
+    const r = await fetch('/quotations/calculate', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, +x || 0]))) }).catch(() => null)
+    const lines = r?.ok ? await r.json() : null
+    if (!r || r.status === 419 || r.status === 401) setMsg('Packo did not answer. Check your internet connection, or load the page again.')
+    else if (!lines) setMsg('Check the numbers and try again.')
     else if (!lines.length) setMsg('Your rates are not set yet. An admin can enter them in Settings, Rates.')
     else onUse(lines)
   }

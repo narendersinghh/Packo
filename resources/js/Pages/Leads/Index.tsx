@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react'
 import { Download, LayoutGrid, List, Phone, SlidersHorizontal, Upload } from 'lucide-react'
-import { useState, type DragEvent } from 'react'
+import { useEffect, useState, type DragEvent } from 'react'
 import { clean, compact, cx, date, shortDate, useShared, when, type Lead, type Paged } from '../../lib'
 import { CallForm, Due, LostReason, userName } from '../../parts/forms'
 import ImportLeads from '../../parts/ImportLeads'
@@ -20,6 +20,9 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
   const [name, setName] = useState('')
   const [over, setOver] = useState<number | null>(null)
   const set = (patch: Record<string, any>) => { setPicked([]); go({ ...filters, ...patch, page: undefined }) }
+  // Leads chosen on another page or with other filters are out of sight, so they must not be changed or deleted.
+  const shown = JSON.stringify([filters, leads?.page])
+  useEffect(() => setPicked([]), [shown])
   const total = Object.values(counts).reduce((a, c) => a + c.leads, 0)
   const isBoard = filters.view === 'board'
   const narrowed = Object.keys(clean({ ...filters, view: '', sort: '' })).length > 0
@@ -77,7 +80,7 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
           {leads.data.map(l => (
             <tr key={l.id} className="hover:bg-soft/60">
               {user.manage && <td className="td"><input type="checkbox" className="size-4.5 accent-brand" aria-label={`Choose ${l.name}`} checked={picked.includes(l.id)} onChange={e => setPicked(e.target.checked ? [...picked, l.id] : picked.filter(x => x !== l.id))} /></td>}
-              <td className="td min-w-52"><div className="flex items-start gap-1"><button className="btn-icon -ml-2" aria-label={`Call ${l.name}`} title="Call" onClick={() => setCall(l)}><Phone size={18} /></button><div className="min-w-0"><Link href={`/leads/${l.id}`} prefetch="hover" cacheFor={5000} className="font-semibold hover:underline">{l.name}</Link><span className="num block text-sm text-muted">#{l.number}, {l.phone}</span>{l.tags?.map(t => <span key={t} className="mr-1"><Badge>{t}</Badge></span>)}</div></div></td>
+              <td className="td min-w-52"><div className="flex items-start gap-1"><button className="btn-icon -ml-2" aria-label={`Call ${l.name}`} title="Call" onClick={() => setCall(l)}><Phone size={18} /></button><div className="min-w-0">{/* Not loaded ahead: the activity log would miss that it was opened. */}<Link href={`/leads/${l.id}`} className="font-semibold hover:underline">{l.name}</Link><span className="num block text-sm text-muted">#{l.number}, {l.phone}</span>{l.tags?.map(t => <span key={t} className="mr-1"><Badge>{t}</Badge></span>)}</div></div></td>
               <td className="td min-w-44 text-sm">{route(l) || <span className="text-muted">Not known</span>}<span className="block text-muted">{[l.home_size, shortDate(l.move_date)].filter(Boolean).join(', ')}</span></td>
               <td className="td"><Select aria-label={`Stage of ${l.name}`} className="mt-0! w-40! py-1.5!" value={l.stage_id} onChange={e => move(l.id, +e.target.value)}>{lookups.stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></td>
               <td className="td text-sm whitespace-nowrap">{l.next_follow_up_at ? <>{when(l.next_follow_up_at)} <Due at={l.next_follow_up_at} /></> : <span className="text-muted">Not set</span>}</td>
