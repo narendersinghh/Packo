@@ -54,7 +54,7 @@ chown packo:packo /srv/packo/shared/storage
 
 fetch() { # address, checksum, file
   if ! echo "$2  $3" | sha256sum -c --status 2>/dev/null; then
-    curl -fsSL --retry 3 -o "$3.new" "$1"
+    curl -fsSL --retry 3 --connect-timeout 20 --speed-time 60 --speed-limit 1000 -o "$3.new" "$1"
     echo "$2  $3.new" | sha256sum -c --status || die "the download $1 does not match its checksum."
     mv "$3.new" "$3"
   fi
