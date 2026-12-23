@@ -55,6 +55,18 @@ abstract class Provider
         return false;
     }
 
+    /** True for services that send their data in the address itself (GET). */
+    public function usesGet(): bool
+    {
+        return false;
+    }
+
+    /** What the service wants to hear after a call was saved. */
+    public function reply(): Response
+    {
+        return response('OK');
+    }
+
     /** Split a call into events: [[service's own id or null, payload array], ...]. */
     public function events(Request $request, Connection $c): array
     {
