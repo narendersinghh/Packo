@@ -12,6 +12,8 @@ interface Problem {
 
 const NOUNS: Record<string, string> = { Move: 'job', Lr: 'LR', LibraryItem: 'item list entry', Attachment: 'file', CustomField: 'custom field', TaxRule: 'tax rule', LostReason: 'lost reason', Event: 'calendar entry', Company: 'company settings' }
 const LINKS: Record<string, string> = { Lead: '/leads', Quotation: '/quotations', Move: '/jobs', Invoice: '/invoices', Survey: '/surveys' }
+Object.assign(NOUNS, { ConditionReport: 'condition report', MaterialItem: 'packing material', TripExpense: 'bill of a trip expense' })
+Object.assign(LINKS, { Vendor: '/vendors', MaterialItem: '/materials' })
 const HIDDEN = ['settings', 'custom', 'phone_key', 'logo_path', 'lead_id']
 const show = (v: any) => { const t = v == null || v === '' ? 'empty' : String(v); return t.length > 60 ? `${t.slice(0, 60)}...` : t }
 
