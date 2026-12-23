@@ -7,9 +7,9 @@ use App\Models\Lead;
 use App\Models\Lr;
 use App\Models\Move;
 use App\Models\PackingItem;
-use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\Leads;
+use App\Services\Moving;
 use App\Services\Numbers;
 use App\Services\Pdf;
 use App\Support\India;
@@ -18,6 +18,7 @@ use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -83,7 +84,7 @@ class JobController extends Controller
 
     public function status(Request $request, Move $move): RedirectResponse
     {
-        $lead = $this->allow($move->lead);
+        $this->allow($move->lead);
         $status = $request->validate(['status' => ['required', Rule::in(Move::STATUSES)]])['status'];
         if ($status === 'cancelled') {
             abort_unless($request->user()->seesAll(), 403, 'Only a manager can cancel a job.');
@@ -91,14 +92,7 @@ class JobController extends Controller
                 return back()->with('error', 'This job has an issued invoice. Issue a credit note for it first.');
             }
         }
-        DB::transaction(function () use ($move, $lead, $status) {
-            $move->update(['status' => $status, 'delivered_at' => in_array($status, ['delivered', 'closed'], true) ? ($move->delivered_at ?? now()) : null]);
-            $lead->log('job', "Job {$move->number}: ".str_replace('_', ' ', $status));
-            if (in_array($status, ['delivered', 'closed'], true)) {
-                Leads::reach($lead, 'won');
-            }
-            Automations::fire('job_status', $lead, ['key' => "job:{$move->id}:{$status}", 'status' => $status]);
-        });
+        Moving::setStatus($move, $status);
 
         return back();
     }
@@ -107,12 +101,24 @@ class JobController extends Controller
     {
         $this->allow($move->lead);
         $items = $request->validate(['items' => 'present|array|max:500', 'items.*.contents' => 'required|string|max:200', 'items.*.qty' => 'required|integer|between:1,999', 'items.*.material' => 'nullable|string|max:80',
-            'items.*.condition' => 'nullable|string|max:120', 'items.*.loaded' => 'boolean', 'items.*.delivered' => 'boolean'], ['items.*.contents.required' => 'Every package needs its contents.'])['items'];
+            'items.*.condition' => 'nullable|string|max:120', 'items.*.loaded' => 'boolean', 'items.*.delivered' => 'boolean',
+            'items.*.id' => 'nullable|integer', 'items.*.updated_at' => 'nullable|date'], ['items.*.contents.required' => 'Every package needs its contents.'])['items'];
         DB::transaction(function () use ($move, $items) {
-            $move->packingItems()->delete();
+            $old = $move->packingItems()->lockForUpdate()->get()->keyBy('id');
             foreach (array_values($items) as $i => $item) {
-                PackingItem::create([...collect($item)->only(['contents', 'qty', 'material', 'condition', 'loaded', 'delivered'])->all(), 'move_id' => $move->id, 'position' => $i + 1]);
+                $data = [...collect($item)->only(['contents', 'qty', 'material', 'condition', 'loaded', 'delivered'])->all(), 'position' => $i + 1];
+                if (! $row = $old->pull($item['id'] ?? 0)) {
+                    PackingItem::create([...$data, 'move_id' => $move->id]);
+
+                    continue;
+                }
+                // The crew ticks packages on the phone. A page that was opened before that must not undo their ticks.
+                if (isset($item['updated_at']) && $row->updated_at->gt(Carbon::parse($item['updated_at']))) {
+                    unset($data['loaded'], $data['delivered']);
+                }
+                $row->update($data);
             }
+            PackingItem::whereKey($old->keys())->delete();
         });
 
         AuditLog::record('saved packing list', $move, null, "{$move->number}: ".count($items).' packages');

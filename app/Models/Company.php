@@ -12,7 +12,7 @@ class Company extends Model
     public const DEFAULTS = [
         'auto_assign' => true,
         'invoice_prefix' => 'INV', 'credit_note_prefix' => 'CN', 'quotation_prefix' => 'QT',
-        'receipt_prefix' => 'REC', 'lr_prefix' => 'LR', 'job_prefix' => 'JOB',
+        'receipt_prefix' => 'REC', 'lr_prefix' => 'LR', 'job_prefix' => 'JOB', 'claim_prefix' => 'CLM',
         'quotation_valid_days' => 15, 'invoice_due_days' => 7,
         'quotation_terms' => '', 'invoice_terms' => '', 'lr_terms' => '',
         'task_types' => ['Follow up', 'Call', 'Survey', 'Payment', 'Other'],
