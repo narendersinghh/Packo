@@ -30,6 +30,10 @@ secret() { openssl rand -hex 24; }
 # Passwords for SSH are switched off below. Without a key that would lock you out.
 grep -qE '^(ssh-|ecdsa-|sk-)' /root/.ssh/authorized_keys 2>/dev/null || die 'add your SSH key to root first (see docs/SERVER.md, step 2).'
 
+say 'Indian time'
+# Backups, planned work and the restart after updates are set to the quiet hours of the night in India.
+timedatectl set-timezone Asia/Kolkata
+
 say 'System updates and packages'
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 apt-get update -q

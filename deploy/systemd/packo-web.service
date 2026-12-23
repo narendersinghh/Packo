@@ -1,8 +1,8 @@
 [Unit]
 Description=Packo web server
 After=network-online.target mysql.service redis-server.service
-Wants=network-online.target
-Requires=mysql.service
+# Wants, not Requires: when MySQL updates itself at night, Requires would stop this with it and not start it again.
+Wants=network-online.target mysql.service
 
 [Service]
 User=packo

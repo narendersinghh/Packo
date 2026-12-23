@@ -1,14 +1,15 @@
 [Unit]
 Description=Packo background work
 After=mysql.service redis-server.service packo-web.service
-Requires=mysql.service
+# Wants, not Requires: when MySQL updates itself at night, Requires would stop this with it and not start it again.
+Wants=mysql.service
 
 [Service]
 User=packo
 Group=packo
 Environment=PHPRC=/etc/packo-php.ini HOME=/tmp
 WorkingDirectory=/srv/packo/current
-ExecStart=/usr/local/bin/php artisan queue:work --sleep=2 --timeout=120 --max-time=3600 --memory=256
+ExecStart=/usr/local/bin/php artisan queue:work --sleep=2 --timeout=120 --max-time=3600 --memory=192
 Restart=always
 RestartSec=3
 TimeoutStopSec=130

@@ -6,7 +6,8 @@
 	servers {
 		timeouts {
 			read_header 10s
-			read_body 60s
+			# Counts for a whole upload: ten photos over a slow phone connection take minutes.
+			read_body 5m
 			idle 2m
 		}
 	}
