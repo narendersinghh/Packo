@@ -337,7 +337,7 @@ class WhatsAppTest extends TestCase
         $theirs = WaChat::create(['phone' => '919000000002', 'lead_id' => $other->id, 'last_in_at' => now(), 'last_message_at' => now(), 'unread' => 2]);
         $m = WaMessage::create(['chat_id' => $theirs->id, 'direction' => 'out', 'sender' => 'person', 'status' => 'failed', 'body' => 'x']);
 
-        $this->get('/inbox?show=unread')->assertInertia(fn ($p) => $p->component('Inbox/Index')->where('chats.total', 1)->where('unread', 1));
+        $this->get('/inbox?show=unread')->assertInertia(fn ($p) => $p->component('Inbox/Index', false)->where('chats.total', 1)->where('unread', 1));
         $this->on($this->sales)->get('/inbox')->assertInertia(fn ($p) => $p->where('chats.total', 1)->where('chats.data.0.id', $mine->id)->where('unread', 0));
         $this->get("/inbox/{$mine->id}")->assertInertia(fn ($p) => $p->where('chat.id', $mine->id)->where('chat.lead.open', true));
         foreach (["/inbox/{$theirs->id}", "/inbox/{$theirs->id}/older?before=9999", "/inbox/templates?chat={$theirs->id}", '/campaigns', '/campaigns/new', '/campaigns/templates'] as $url) {
@@ -392,7 +392,7 @@ class WhatsAppTest extends TestCase
         $add('out', 'bot', 39);
         $add('in', 'customer', 30);
         $add('out', 'person', 10, $this->admin->id);
-        $this->get('/inbox/report')->assertInertia(fn ($p) => $p->component('Inbox/Report')->where('totals.received', 4)->where('people', function ($rows) {
+        $this->get('/inbox/report')->assertInertia(fn ($p) => $p->component('Inbox/Report', false)->where('totals.received', 4)->where('people', function ($rows) {
             $rows = collect($rows)->keyBy('user_id');
 
             return $rows[$this->sales->id]['messages'] === 2 && $rows[$this->sales->id]['replies'] === 1 && $rows[$this->sales->id]['wait'] === 600 && $rows[$this->admin->id]['wait'] === 1200 && $rows[$this->admin->id]['fast'] === 0;

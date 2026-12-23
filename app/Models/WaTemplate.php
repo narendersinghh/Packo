@@ -189,7 +189,10 @@ class WaTemplate extends Record
     /** What the screens show. */
     public function toScreen(): array
     {
-        return [...$this->only('id', 'name', 'alias', 'language', 'category', 'status', 'reason', 'header_name'), 'text' => $this->text(), 'buttons' => $this->buttonLabels(), 'slots' => $this->slots(),
+        // In the text each variable carries its slot name, because {{1}} may stand in the heading and in the message.
+        $marks = array_map(fn ($s) => '{{'.$s['key'].'}}', array_column($this->slots(), null, 'key'));
+
+        return [...$this->only('id', 'name', 'alias', 'language', 'category', 'status', 'reason', 'header_name'), 'text' => $this->text($marks), 'buttons' => $this->buttonLabels(), 'slots' => $this->slots(),
             'map' => (object) ($this->map ?? []), 'problem' => $this->problem(), 'header' => $this->headerFormat()];
     }
 }

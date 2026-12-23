@@ -68,7 +68,7 @@ class WhatsAppCampaignTest extends TestCase
         $reasons = $c->recipients()->where('status', 'left_out')->selectRaw('reason, count(*) as n')->groupBy('reason')->pluck('n', 'reason')->all();
         ksort($reasons);
         $this->assertEquals(['Asked not to be contacted' => 3, 'Not on the lead: drop city' => 1, 'Same phone number as another lead in this list' => 1, 'Sent STOP' => 1, 'Stopped offers in WhatsApp' => 1], $reasons);
-        $this->get("/campaigns/{$c->id}")->assertOk()->assertInertia(fn ($p) => $p->component('Campaigns/Show')->where('campaign.states.waiting', 3)->where('campaign.cost.estimate', 259)->where('campaign.status', 'draft'));
+        $this->get("/campaigns/{$c->id}")->assertOk()->assertInertia(fn ($p) => $p->component('Campaigns/Show', false)->where('campaign.states.waiting', 3)->where('campaign.cost.estimate', 259)->where('campaign.status', 'draft'));
         foreach (['left_out', 'waiting', 'failed', 'answered', 'sent'] as $show) {
             $this->get("/campaigns/{$c->id}?show={$show}")->assertOk();
         }

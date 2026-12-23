@@ -103,7 +103,7 @@ class WaCampaignController extends Controller
         };
 
         return Inertia::render('Campaigns/Show', [
-            'campaign' => $this->row($campaign->load(['template', 'user:id,name']), $counts), 'text' => $campaign->template->text(), 'filters' => (object) ['show' => $show],
+            'campaign' => $this->row($campaign->load(['template', 'user:id,name']), $counts), 'message' => $campaign->template->toScreen(), 'filters' => (object) ['show' => $show],
             'answered' => $campaign->started_at ? $answered(WaRecipient::where('campaign_id', $campaign->id))->count() : 0,
             'reasons' => $campaign->recipients()->where('status', 'left_out')->toBase()->selectRaw('reason, count(*) as n')->groupBy('reason')->orderByDesc('n')->limit(20)->get(),
             'recipients' => $this->page($q->orderBy('id')->paginate(50), fn (WaRecipient $r) => [...$r->only('id', 'phone'), 'lead' => $r->lead?->only('id', 'number', 'name'), 'chat_id' => $r->message?->chat_id,

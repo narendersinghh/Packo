@@ -69,6 +69,9 @@ class SendWhatsApp extends CompanyJob
         // A delivery report can arrive before this line, so the status only moves forward.
         WaMessage::whereKey($m->id)->update(['wa_id' => $id, 'status' => DB::raw("if(status = 'sending', 'sent', status)")]);
         WhatsApp::changed();
+        if ($c->last_error) {
+            $c->worked();
+        }
     }
 
     private function content(WaMessage $m, Connection $c): array
