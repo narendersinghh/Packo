@@ -22,6 +22,8 @@ Each feature lives in its own files and plugs into the app. This keeps people wh
 - `Leads::create([...])` is the only way to make a lead; `Leads::moveTo()` the only way to change its stage
 - `Moving::setStatus($move, 'loaded')` is the only way to change the status of a job; it announces a delivery once
 - `JobClaims::settledPaise($move)` gives what damage claims cost on a job
+- `Ai::ask('feature', $instructions, $messages, [...])` asks Claude. It keeps to the monthly limit and logs the cost; `Ai::problem()` says why AI cannot be used. Text from customers goes into the messages, never into the instructions
+- `Handover::to($chat, 'reason')` gives a WhatsApp chat from a bot flow or the AI agent to a person
 - `App\Events\WhatsAppReceived` fires for every message from a customer
 
 ## Rules
