@@ -36,7 +36,7 @@ function Packing({ job, surveyItems }: { job: any; surveyItems: { room: string; 
   const [error, setError] = useState('')
   const put = (x: any[]) => { setItems(x); setDirty(true) }
   const change = (n: number, p: any) => put(items.map((i, k) => (k === n ? { ...i, ...p } : i)))
-  const save = () => router.put(`/jobs/${job.id}/packing`, { items }, { preserveScroll: true, onSuccess: () => { setDirty(false); setError('') }, onError: e => setError(Object.values(e)[0]) })
+  const save = () => router.put(`/jobs/${job.id}/packing`, { items }, { preserveScroll: true, onSuccess: p => { setItems((p.props as any).job.packing_items); setDirty(false); setError('') }, onError: e => setError(Object.values(e)[0]) })
   return (
     <Card title="Packing list" actions={<div className="flex flex-wrap gap-2">{!items.length && surveyItems.length > 0 && <button className="btn" onClick={() => put(surveyItems.map(s => ({ contents: `${s.name} (${s.room})`, qty: s.qty, material: '', condition: '', loaded: false, delivered: false })))}>Copy from survey</button>}{job.packing_items.length > 0 && <a className="btn" href={`/jobs/${job.id}/packing/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a>}<button className="btn" onClick={() => put([...items, { contents: '', qty: 1, material: '', condition: '', loaded: false, delivered: false }])}><Plus size={16} aria-hidden /> Add package</button></div>}>
       {error && <Note tone="bad" className="mb-3">{error}</Note>}
