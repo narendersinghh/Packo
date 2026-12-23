@@ -8,8 +8,8 @@ use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\OnlinePayment;
 use App\Models\OnlineRefund;
-use App\Models\Payment;
 use App\Models\PayLink;
+use App\Models\Payment;
 use App\Models\Quotation;
 use App\Support\India;
 use App\Support\Tenant;
@@ -193,9 +193,9 @@ class PayLinks
             // Once the invoice is out, the customer gets a link for its balance instead.
             return Invoice::where(['quotation_id' => $link->quotation_id, 'type' => 'invoice', 'status' => 'issued'])->exists() ? 0 : self::advanceDue($link->quotation);
         }
-        // An advance that staff asked for: count what came in another way after the link was made.
+        // An advance that staff asked for: count what came in another way after the link was made, also through another link.
         $since = (int) Payment::where(['lead_id' => $link->lead_id, 'kind' => 'receipt', 'voided_at' => null])->where('created_at', '>=', $link->created_at)
-            ->whereNotIn('id', OnlinePayment::where('lead_id', $link->lead_id)->whereNotNull('payment_id')->select('payment_id'))->sum('amount_paise');
+            ->whereNotIn('id', OnlinePayment::where('pay_link_id', $link->id)->whereNotNull('payment_id')->select('payment_id'))->sum('amount_paise');
 
         return max(0, $link->amount_paise - $since);
     }

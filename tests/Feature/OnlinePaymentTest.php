@@ -12,6 +12,7 @@ use App\Models\PayLink;
 use App\Services\Billing;
 use App\Services\PayLinks;
 use App\Support\Tenant;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -244,7 +245,7 @@ class OnlinePaymentTest extends TestCase
         $this->connect();
         $lead = $this->lead();
         $link = $this->link($lead, 200000);
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*' => Http::response(['status' => 'paid', 'order_id' => $link->order_id, 'payments' => [['payment_id' => 'pay_1', 'amount' => 200000, 'status' => 'captured', 'method' => 'upi', 'created_at' => now()->timestamp]]])]);
         PayLinks::sync($link);
         PayLinks::sync($link->fresh());

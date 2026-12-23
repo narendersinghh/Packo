@@ -6,7 +6,7 @@ export out php="${PHP:-php}"; out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 one() {
   case "$2" in
     Unit) $php vendor/bin/phpunit --testsuite Unit ;;
-    race) DB_DATABASE=packo_test_race $php tests/race.php ;;
+    race) DB_DATABASE=packo_test_race $php tests/race.php && DB_DATABASE=packo_test_race $php tests/race-payments.php ;;
     *) DB_DATABASE="packo_test$([ "$1" = 1 ] || echo "$1")" $php vendor/bin/phpunit "tests/Feature/$2.php" ;;
   esac > "$out/$2" 2>&1 && echo "ok      $2  $(grep -oE '\([0-9]+ .*\)' "$out/$2")" || { echo "FAILED  $2"; cut -c1-600 "$out/$2"; exit 1; }
 }

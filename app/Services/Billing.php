@@ -187,9 +187,6 @@ class Billing
             }
             $lead->log('payment', ($payment->kind === 'refund' ? 'Refunded ' : 'Received ').India::money($payment->amount_paise)." ({$payment->number})");
             CheckPayLinks::dispatch($lead->id);
-            if ($payment->kind === 'receipt') {
-                DB::afterCommit(fn () => Automations::fire('payment_received', $lead, ['payment_id' => $payment->id, 'amount_paise' => $payment->amount_paise]));
-            }
 
             return $payment;
         });
