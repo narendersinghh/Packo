@@ -7,8 +7,8 @@ export default function MovingSettings({ settings }: { settings: Record<string, 
   const f = useForm({ fov_percent: settings.fov_percent, insurance_percent: settings.insurance_percent, risk_terms: settings.risk_terms ?? '', claim_days: settings.claim_days, review_url: settings.review_url ?? '', manager_id: settings.manager_id ?? '' })
   const bind = (k: keyof typeof f.data) => ({ value: f.data[k], onChange: (e: any) => f.setData(k, e.target.value) })
   return (
-    <Page title="Moving settings" note="For the risk charge, damage claims and customer feedback.">
-      <Head title="Moving settings" />
+    <Page title="Risk, claims and reviews" back={{ href: '/settings', label: 'Settings' }} note="For the risk charge, damage claims and customer feedback.">
+      <Head title="Risk, claims and reviews" />
       <form className="max-w-3xl space-y-4" onSubmit={e => { e.preventDefault(); f.transform(d => ({ ...d, manager_id: d.manager_id || null })); f.put('/moving-settings', { preserveScroll: true, onSuccess: () => f.setDefaults() }) }}>
         <Card title="Transit risk"><div className="grid gap-4 sm:grid-cols-2">
           <Field label="Your own risk charge, FOV (% of declared value)" error={f.errors.fov_percent} hint="You carry the risk yourself. This is not insurance."><Input inputMode="decimal" {...bind('fov_percent')} /></Field>

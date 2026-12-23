@@ -66,7 +66,7 @@ export default function Inbox({ chats, chat, filters, unread, connected, pulse, 
       <Head title={unread ? `(${unread}) Inbox` : 'Inbox'} />
       <section aria-label="Chats" className={cx('flex w-full min-w-0 flex-col border-r border-line bg-surface lg:w-88 lg:shrink-0', chat && 'max-lg:hidden')}>
         <div className="shrink-0 space-y-2 border-b border-line p-3">
-          <div className="flex items-center justify-between"><h1 className="text-xl font-bold">Inbox</h1><Link href="/inbox/report" className="btn-icon" aria-label="WhatsApp report" title="WhatsApp report"><BarChart3 size={19} /></Link></div>
+          <div className="flex items-center justify-between"><h1 className="text-xl font-bold">Inbox</h1><span className="flex"><Link href="/replies" className="btn-icon" aria-label="Replies the AI suggests" title="Replies the AI suggests"><Sparkles size={19} /></Link><Link href="/inbox/report" className="btn-icon" aria-label="WhatsApp report" title="WhatsApp report"><BarChart3 size={19} /></Link></span></div>
           {!connected && <Note tone="warn">WhatsApp is not connected. {user.admin ? <Link className="font-semibold underline" href="/connections">Connect it now</Link> : 'Ask an admin to connect it.'}</Note>}
           <div className="[&_input]:w-full!"><SearchBox value={filters.q ?? ''} placeholder="Find a chat by name or phone" onSearch={q => go({ ...filters, q })} /></div>
           <Tabs label="Show" value={filters.show ?? 'all'} onChange={show => go({ ...filters, show: show === 'all' ? '' : show })} items={[['all', 'All'], ['unread', `Unread${unread ? ` ${unread}` : ''}`], ['mine', 'Mine']]} />

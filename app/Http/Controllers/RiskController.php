@@ -25,7 +25,7 @@ class RiskController extends Controller
             ['items.*' => 'Add at least one item.', 'items.*.name.*' => 'Write the name of each item.', 'items.*.paise.*' => 'Enter the value of each item.', 'items.*.qty.*' => 'Check the quantities.', 'insurer.*' => 'Write the name of the insurance company.']);
         $settings = Moving::settings();
         $percent = (float) $settings[$data['kind'].'_percent'];
-        abort_unless($percent > 0, 409, 'An admin has to enter the percentage in Moving settings first.');
+        abort_unless($percent > 0, 409, 'An admin has to enter the percentage in Settings, Risk, claims and reviews first.');
         $items = array_map(fn ($i) => ['name' => $i['name'], 'qty' => (int) $i['qty'], 'paise' => (int) $i['paise']], array_values($data['items']));
         $declared = array_sum(array_column($items, 'paise'));
 

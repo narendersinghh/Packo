@@ -9,7 +9,7 @@ export default function CalendarFeed({ feed }: { feed: { team: boolean; created_
   const [ask, setAsk] = useState<'new' | 'off' | null>(null)
   const make = () => { setAsk(null); router.post('/calendar-feed', { team }, { preserveScroll: true }) }
   return (
-    <Page title="Phone calendar" note="See your Packo tasks, surveys and jobs in Google Calendar or on your phone.">
+    <Page title="Phone calendar" back={{ href: '/calendar', label: 'Calendar' }} note="See your Packo tasks, surveys and jobs in Google Calendar or on your phone.">
       <Head title="Phone calendar" />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Your private address">

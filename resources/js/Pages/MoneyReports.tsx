@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import { Download } from 'lucide-react'
 import { clean, cx, money, useShared } from '../lib'
 import { BranchFilter } from '../parts/Branch'
+import { ReportTabs } from '../parts/ReportTabs'
 import { Card, Empty, go, Page, Pager, Select, Table, Tabs } from '../ui'
 
 const AGES: [string, string][] = [['not_due', 'Not due yet'], ['d0_30', '0 to 30 days'], ['d31_60', '31 to 60 days'], ['d61_90', '61 to 90 days'], ['d90_plus', 'Over 90 days']]
@@ -16,10 +17,11 @@ export default function MoneyReports({ filters: f, data: d }: { filters: { tab: 
   const last = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1
   const sum = (k: string) => d.months.reduce((a: number, m: any) => a + m[k], 0)
   return (
-    <Page title="Money reports" actions={<><Tabs label="Report" value={f.tab} onChange={tab => set({ tab })} items={[['ageing', 'Still to collect'], ['revenue', 'Revenue and GST']]} /><BranchFilter value={f.branch} onChange={branch => set({ branch })} />
+    <Page title="Reports" actions={<><Tabs label="Show" value={f.tab} onChange={tab => set({ tab })} items={[['ageing', 'Still to collect'], ['revenue', 'Revenue and GST']]} /><BranchFilter value={f.branch} onChange={branch => set({ branch })} />
       {f.tab === 'revenue' && <Select aria-label="Financial year" className="mt-0! w-auto!" value={f.year} onChange={e => set({ year: e.target.value })}>{[...new Set([f.year, ...Array.from({ length: 6 }, (_, i) => last - i)])].sort((a, b) => b - a).map(y => <option key={y} value={y}>April {y} to March {y + 1}</option>)}</Select>}
       {user.manage && <a className="btn" href={file()}><Download size={16} aria-hidden /> Download CSV</a>}{user.manage && f.tab === 'revenue' && <a className="btn" href={file('&documents=1')}><Download size={16} aria-hidden /> Every document</a>}</>}>
-      <Head title="Money reports" />
+      <Head title="Dues and GST" />
+      <ReportTabs value="dues" />
       {f.tab === 'ageing' && <>
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">{AGES.map(([k, l]) => <div key={k} className="card p-4"><p className="text-sm text-muted">{l}</p><p className={cx('num mt-1 text-lg font-bold', k === 'd90_plus' && d.totals[k] > 0 && 'text-bad')}>{money(d.totals[k])}</p></div>)}</div>
         <Card title={`By customer: ${money(d.totals.total)}`} flush>{d.customers.data.length ? <Table head={<><th className="th">Customer</th><th className="th text-right">Invoices</th>{AGES.map(([k, l]) => <th key={k} className="th text-right">{l}</th>)}<th className="th text-right">Total</th></>}>

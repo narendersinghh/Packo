@@ -35,6 +35,7 @@ export default function Calendar({ month, from, days, who, items }: { month: str
     <Page title={new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-15T00:00:00Z`))} actions={<>
       {user.manage && <Tabs label="Whose" value={who} onChange={w => go({ month, who: w })} items={[['team', 'Team'], ['me', 'Mine']]} />}
       <button className="btn-icon" aria-label="Previous month" onClick={() => shift(-1)}><ChevronLeft size={20} /></button><button className="btn" onClick={() => { setPicked(today()); go({ who }) }}>Today</button><button className="btn-icon" aria-label="Next month" onClick={() => shift(1)}><ChevronRight size={20} /></button>
+      <Link className="btn" href="/calendar-feed">Show on my phone</Link>
       <button className="btn-primary" onClick={() => setForm({ day: picked })}><Plus size={17} aria-hidden /> New event</button></>}>
       <Head title="Calendar" />
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">

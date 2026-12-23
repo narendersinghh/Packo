@@ -7,7 +7,7 @@ interface Item { id: number; name: string; trigger: string; steps: { do: string 
 
 export default function Automations({ automations, triggers, examples }: { automations: Item[]; triggers: Record<string, string>; examples: { key: string; name: string; about: string }[] }) {
   return (
-    <Page title="Automations" note="Work that Packo does by itself when something happens to a lead." actions={<><Link className="btn" href="/automations/runs">What they did</Link><Link className="btn-primary" href="/automations/new"><Plus size={18} aria-hidden /> New automation</Link></>}>
+    <Page title="Automations" note="Work that Packo does by itself when something happens to a lead." actions={<><Link className="btn" href="/email-templates">Email templates</Link><Link className="btn" href="/automations/runs">What they did</Link><Link className="btn-primary" href="/automations/new"><Plus size={18} aria-hidden /> New automation</Link></>}>
       <Head title="Automations" />
       <Card flush>{automations.length ? <ul className="divide-y divide-line">{automations.map(a => <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <div className="min-w-0 flex-1 basis-60"><Link className="link" href={`/automations/${a.id}`}>{a.name}</Link><p className="text-sm text-muted">{triggers[a.trigger]}, {a.steps.length === 1 ? '1 step' : `${a.steps.length} steps`}</p></div>

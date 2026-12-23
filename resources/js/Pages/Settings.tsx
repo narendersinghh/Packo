@@ -5,6 +5,8 @@ import { cx, date, plain, today, useShared, type Stage } from '../lib'
 import { Area, Badge, Card, Check, Confirm, Dot, Field, Input, Modal, Note, Page, Select } from '../ui'
 
 const TABS: [string, string][] = [['company', 'Company'], ['tax', 'Tax rules'], ['rates', 'Rates'], ['stages', 'Stages'], ['lists', 'Sources and reasons'], ['fields', 'Your fields'], ['items', 'Survey items'], ['documents', 'Numbers and terms']]
+/** Settings with a page of their own. */
+const MORE: [string, string][] = [['/branches', 'Branches'], ['/rate-cards', 'Rate cards'], ['/moving-settings', 'Risk, claims and reviews'], ['/email-templates', 'Email templates']]
 const opt = { preserveScroll: true, preserveState: true }
 type Def = [key: string, label: string, type?: 'text' | 'number' | 'date' | 'color' | 'check' | 'area' | [string, string][], hint?: string]
 
@@ -84,7 +86,7 @@ export default function Settings({ tab: first, details, settings, fields, items,
     <Page title="Settings">
       <Head title="Settings" />
       <div className="grid items-start gap-4 lg:grid-cols-[13rem_1fr]">
-        <nav aria-label="Settings" className="flex gap-1 overflow-x-auto lg:flex-col">{TABS.map(([k, l]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => pick(k)} className={cx('min-h-10 rounded-lg px-3 text-left font-medium whitespace-nowrap', k === tab ? 'bg-brand-soft text-brand-text' : 'hover:bg-soft')}>{l}</button>)}</nav>
+        <nav aria-label="Settings" className="flex gap-1 overflow-x-auto lg:flex-col">{TABS.map(([k, l]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => pick(k)} className={cx('min-h-10 rounded-lg px-3 text-left font-medium whitespace-nowrap', k === tab ? 'bg-brand-soft text-brand-text' : 'hover:bg-soft')}>{l}</button>)}{MORE.map(([href, l]) => <Link key={href} href={href} className="flex min-h-10 items-center rounded-lg px-3 font-medium whitespace-nowrap hover:bg-soft">{l}</Link>)}</nav>
         <div className="min-w-0 space-y-4">
           {['rates', 'lists'].includes(tab) && Object.values(errors)[0] && <Note tone="bad"><span role="alert">{Object.values(errors)[0]}</span></Note>}
           {tab === 'company' && <><Company details={details} /><Card title="Branches"><p className="mb-3 text-muted">For companies with more than one office, each with its own address or GSTIN.</p><Link className="btn" href="/branches">Open branches</Link></Card></>}

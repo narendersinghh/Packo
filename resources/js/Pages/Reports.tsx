@@ -1,7 +1,8 @@
-import { Head, router } from '@inertiajs/react'
+import { Head } from '@inertiajs/react'
 import { compact, cx, minutes, money, PERIODS, plain, useShared } from '../lib'
 import { userName } from '../parts/forms'
-import { Bars, Card, Empty, go, Page, Select, Table, Tabs } from '../ui'
+import { ReportTabs } from '../parts/ReportTabs'
+import { Bars, Card, Empty, go, Page, Select, Table } from '../ui'
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '')
 const Stat = ({ label, value }: { label: string; value: string | number }) => <div className="card p-4"><p className="text-sm text-muted">{label}</p><p className="num mt-1 text-2xl font-bold">{value}</p></div>
@@ -13,8 +14,9 @@ export default function Reports({ tab, period, data: d }: { tab: string; period:
     <Card title={title} flush>{rows.length ? <Table head={<><th className="th">{first}</th><th className="th text-right">Leads</th><th className="th text-right">Booked</th><th className="th text-right">Rate</th><th className="th text-right">Value</th></>}>{rows.map(r => <tr key={r.id ?? 0}><td className="td">{name(r.id)}</td><td className="td num text-right">{r.total}</td><td className="td num text-right">{r.booked}</td><td className="td num text-right font-semibold">{pct(r.booked, r.total)}</td><td className="td num text-right">{compact(r.value)}</td></tr>)}</Table> : <Empty title="No leads in this period" />}</Card>
   )
   return (
-    <Page title="Reports" actions={<><Tabs label="Report" value={tab} onChange={t => (t === 'calls' ? router.get('/reports/calls', { period }) : go({ tab: t, period }))} items={[['leads', 'Leads'], ['calls', 'Calls'], ['money', 'Money']]} />{tab !== 'money' && <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => go({ tab, period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</>}>
+    <Page title="Reports" actions={<>{tab !== 'money' && <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => go({ tab, period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</>}>
       <Head title="Reports" />
+      <ReportTabs value={tab as 'leads'} period={period} />
       {tab === 'leads' && <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="New leads" value={d.total} /><Stat label="Of these, booked" value={`${d.booked}${d.total ? ` (${pct(d.booked, d.total)})` : ''}`} /><Stat label="Lost in this period" value={d.lost} /><Stat label="Average days to book" value={d.days_to_book || '0'} /></div>
         <div className="grid items-start gap-4 lg:grid-cols-2">{table('By source', 'Source', d.sources, source)}{table('By owner', 'Person', d.owners, id => userName(lookups.users, id))}

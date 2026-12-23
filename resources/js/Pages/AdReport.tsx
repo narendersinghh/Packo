@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react'
+import { ReportTabs } from '../parts/ReportTabs'
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { compact, PERIODS, useShared } from '../lib'
@@ -25,10 +26,11 @@ export default function AdReport({ filters, by, period, total, again, rows }: { 
   const numbered = ['campaign', 'ad', 'form'].includes(by)
   const cells = (r: Omit<Row, 'id' | 'name' | 'source_id'>) => <><td className="td num text-right">{r.total}</td><td className="td num text-right">{r.booked}</td><td className="td num text-right font-semibold">{pct(r.booked, r.total)}</td><td className="td num text-right">{compact(r.value)}</td><td className="td num text-right">{r.lost}</td></>
   return (
-    <Page title="Ad report" back={{ href: '/reports', label: 'Reports' }} note="Which sources, campaigns and ads bring bookings." actions={<>
+    <Page title="Reports" note="Which sources, campaigns and ads bring bookings." actions={<>
       <Select aria-label="Source" className="mt-0! w-auto!" value={filters.source ?? ''} onChange={e => set({ source: e.target.value })}><option value="">All sources</option>{lookups.sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
       <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => set({ period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></>}>
       <Head title="Ad report" />
+      <ReportTabs value="ads" period={period} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5"><Stat label="New leads" value={total.total} /><Stat label="Booked" value={`${total.booked}${total.total ? ` (${pct(total.booked, total.total)})` : ''}`} /><Stat label="Value of bookings" value={compact(total.value)} /><Stat label="Lost" value={total.lost} /><Stat label="Enquired again" value={again} /></div>
       <div className="mb-3"><Tabs label="Group by" value={by} onChange={v => set({ by: v })} items={BY} /></div>
       <Card flush>

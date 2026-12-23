@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react'
+import { ReportTabs } from '../../parts/ReportTabs'
 import { compact, cx, minutes, PERIODS, plain, shortDate, useShared } from '../../lib'
 import { userName } from '../../parts/forms'
 import { Bars, Card, Check, Empty, go, Page, Select, Table, Tabs } from '../../ui'
@@ -43,10 +44,11 @@ export default function Report({ period, person, people, hours, trend, outcomes,
   const right = (l: string) => <th className="th text-right">{l}</th>
   const set = (p: Record<string, any>) => go({ period, person: user.manage ? person : undefined, ...p })
   return (
-    <Page title="Reports" actions={<><Tabs label="Report" value="calls" onChange={t => t !== 'calls' && router.get('/reports', { tab: t, period })} items={[['leads', 'Leads'], ['calls', 'Calls'], ['money', 'Money']]} />
+    <Page title="Reports" actions={<>
       {user.manage && <Select aria-label="Person" className="mt-0! w-auto!" value={person ?? ''} onChange={e => set({ person: e.target.value })}><option value="">Everyone</option>{lookups.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
       <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => set({ period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></>}>
       <Head title="Call report" />
+      <ReportTabs value="calls" period={period} />
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Calls made" value={sum('made')} /><Stat label="Spoke to the customer" value={sum('connected')} /><Stat label="Missed calls" value={sum('missed')} /><Stat label="Talk time" value={minutes(sum('talk'))} /></div>
         <Card title="By person" flush>{people.length ? <Table head={<><th className="th">Person</th>{right('Made')}{right('Spoke')}{right('Missed')}{right('Talk time')}{right('Leads reached')}{right('Bookings')}{right('Value')}{right('Conversion')}</>}>
