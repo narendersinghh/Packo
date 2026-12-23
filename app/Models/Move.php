@@ -12,6 +12,12 @@ class Move extends Record
 
     protected $casts = ['packing_date' => 'date:Y-m-d', 'loading_date' => 'date:Y-m-d', 'delivery_date' => 'date:Y-m-d', 'delivered_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        parent::booted();
+        static::creating(fn (self $m) => $m->branch_id ??= Lead::withTrashed()->whereKey($m->lead_id)->value('branch_id'));
+    }
+
     public const STATUSES = ['booked', 'packing', 'loaded', 'in_transit', 'delivered', 'closed', 'cancelled'];
 
     public function lead(): BelongsTo

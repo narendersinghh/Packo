@@ -13,11 +13,18 @@ class Lead extends Record
     use Audited, SoftDeletes;
 
     protected $casts = [
-        'tags' => 'array', 'custom' => 'array', 'do_not_call' => 'boolean',
+        'tags' => 'array', 'custom' => 'array', 'do_not_call' => 'boolean', 'no_reminders' => 'boolean',
         'move_date' => 'date:Y-m-d', 'move_date_to' => 'date:Y-m-d',
         'pickup_lift' => 'boolean', 'drop_lift' => 'boolean', 'pickup_truck_access' => 'boolean', 'drop_truck_access' => 'boolean',
         'next_follow_up_at' => 'datetime', 'booked_at' => 'datetime', 'closed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        parent::booted();
+        // A new lead belongs to the branch of its owner, or of the person who adds it.
+        static::creating(fn (self $l) => $l->branch_id ??= ($l->owner_id ? User::inCompany()->whereKey($l->owner_id)->value('branch_id') : null) ?? auth()->user()?->branch_id);
+    }
 
     public static function phoneKey(string $phone): string
     {

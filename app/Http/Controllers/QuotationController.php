@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Lead;
 use App\Models\Quotation;
+use App\Models\RateCard;
 use App\Models\TaxRule;
 use App\Services\Billing;
 use App\Services\Numbers;
 use App\Services\Pdf;
 use App\Services\QuoteCalculator;
 use App\Support\India;
+use App\Support\Seller;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -43,11 +46,18 @@ class QuotationController extends Controller
         return TaxRule::validOn(today()->toDateString())->orderBy('name')->get(['id', 'name', 'sac', 'rate', 'mode', 'confirmed'])->toArray();
     }
 
+    /** Rate cards to choose from in the price calculator. The prices themselves stay on the server. */
+    private static function cards(): array
+    {
+        return RateCard::where('active', true)->orderByDesc('is_default')->orderBy('name')->get()
+            ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'vehicles' => array_map(fn ($v) => ['name' => $v['name'], 'cft' => $v['cft']], $c->vehicles)])->all();
+    }
+
     private function rules(): array
     {
         return [...self::documentRules(), 'valid_until' => 'required|date|after_or_equal:issue_date', 'moving_from' => 'nullable|string|max:400', 'moving_to' => 'nullable|string|max:400',
             'move_date' => 'nullable|date', 'total_cft' => 'nullable|numeric|between:0,99999', 'advance_paise' => 'nullable|integer|min:0|max:99999999999',
-            'notes' => 'nullable|string|max:3000', 'survey_id' => ['nullable', $this->own('surveys')]];
+            'notes' => 'nullable|string|max:3000', 'survey_id' => ['nullable', $this->own('surveys')], 'branch_id' => ['nullable', $this->own('branches')]];
     }
 
     public function index(Request $request): Response
@@ -71,12 +81,13 @@ class QuotationController extends Controller
 
         return Inertia::render('Quotations/Edit', [
             'lead' => $lead->only('id', 'number', 'name', 'phone'), 'taxRules' => self::taxRules(), 'survey' => $survey?->only('id', 'total_cft', 'declared'),
+            'cards' => self::cards(),
             'stairFloors' => (int) collect(['pickup', 'drop'])->sum(fn ($e) => $lead->{$e.'_lift'} === false ? max(0, (int) $lead->{$e.'_floor'}) : 0),
             'quotation' => [
                 'issue_date' => today()->toDateString(), 'valid_until' => today()->addDays((int) $company->setting('quotation_valid_days'))->toDateString(),
                 'customer_name' => $lead->name, 'customer_phone' => $lead->phone, 'customer_email' => $lead->email, 'customer_address' => $lead->address('pickup'), 'customer_gstin' => '',
                 // For a customer without GSTIN, tax follows the place where the goods are handed over.
-                'place_of_supply' => $lead->pickup_state ?? $company->state_code ?? '07',
+                'place_of_supply' => $lead->pickup_state ?? Seller::of($lead->branch_id ? Branch::find($lead->branch_id) : null)['state_code'] ?? '07', 'branch_id' => $lead->branch_id,
                 'moving_from' => $lead->address('pickup'), 'moving_to' => $lead->address('drop'), 'move_date' => $lead->move_date?->toDateString(), 'total_cft' => $survey->total_cft ?? 0,
                 'survey_id' => $survey?->id, 'discount_paise' => 0, 'advance_paise' => 0, 'terms' => $company->setting('quotation_terms'), 'notes' => '', 'lines' => [],
             ],
@@ -120,7 +131,7 @@ class QuotationController extends Controller
             'lead' => $lead->only('id', 'number', 'name', 'phone'), 'taxRules' => self::taxRules(),
             'quotation' => [...$quotation->load('lines')->toArray(), 'label' => $quotation->label(), 'expired' => $quotation->isExpired(), 'has_link' => (bool) $quotation->token_hash],
             'jobId' => $quotation->status === 'accepted' ? $lead->moves()->where('quotation_id', $quotation->id)->value('id') : null,
-            'survey' => null, 'stairFloors' => 0, 'message' => "Hello {$quotation->customer_name}, here is your moving quotation from {$company->name}. You can read it and accept it here: ",
+            'survey' => null, 'stairFloors' => 0, 'cards' => self::cards(), 'message' => "Hello {$quotation->customer_name}, here is your moving quotation from {$company->name}. You can read it and accept it here: ",
         ]);
     }
 
@@ -170,7 +181,8 @@ class QuotationController extends Controller
     public function calculate(Request $request): JsonResponse
     {
         return response()->json(QuoteCalculator::suggest($request->validate(['cft' => 'required|numeric|between:0,99999', 'km' => 'required|numeric|between:0,9999',
-            'stair_floors' => 'required|integer|between:0,200', 'cars' => 'required|integer|between:0,20', 'bikes' => 'required|integer|between:0,20', 'declared_value' => 'required|numeric|min:0'])));
+            'stair_floors' => 'required|integer|between:0,200', 'cars' => 'required|integer|between:0,20', 'bikes' => 'required|integer|between:0,20', 'declared_value' => 'required|numeric|min:0',
+            'card_id' => 'nullable|integer', 'vehicle' => 'nullable|integer|between:0,50', 'trips' => 'nullable|integer|between:1,20', 'workers' => 'nullable|integer|between:0,100', 'days' => 'nullable|integer|between:1,30'])));
     }
 
     /** Create the customer's private link. Only its hash is stored, so it is shown once. */

@@ -196,8 +196,8 @@ class BillingTest extends TestCase
         $this->put("/surveys/{$survey->id}", ['mode' => 'visit', 'status' => 'done', 'items' => [['room' => 'Bedroom', 'name' => 'Bed', 'qty' => 2, 'cft' => 70.5]]])->assertSessionHasNoErrors();
         $this->assertSame(141.0, $survey->fresh()->total_cft);
         $in = ['cft' => 100, 'km' => 50, 'stair_floors' => 2, 'cars' => 0, 'bikes' => 1, 'declared_value' => 100000];
-        $this->postJson('/quotations/calculate', $in)->assertExactJson([]);
+        $this->postJson('/quotations/calculate', $in)->assertJsonPath('lines', []);
         $this->put('/settings/options', ['rates' => ['base_charge' => 1000, 'included_km' => 20, 'per_km' => 10, 'transport_per_cft' => 2, 'packing_per_cft' => 0, 'loading_per_cft' => 0, 'unloading_per_cft' => 0, 'floor_per_cft' => 1, 'car' => 0, 'bike' => 500, 'insurance_percent' => 1]])->assertSessionHasNoErrors();
-        $this->assertSame([150000, 20000, 50000, 100000], array_column($this->postJson('/quotations/calculate', $in)->json(), 'rate_paise'));
+        $this->assertSame([150000, 20000, 50000, 100000], array_column($this->postJson('/quotations/calculate', $in)->json('lines'), 'rate_paise'));
     }
 }

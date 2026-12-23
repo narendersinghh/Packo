@@ -37,7 +37,7 @@ class LeadController extends Controller
         return $request->validate([
             'q' => 'nullable|string|max:100', 'stage' => 'nullable|integer', 'source' => 'nullable|integer', 'owner' => 'nullable|string|max:20',
             'follow' => ['nullable', Rule::in(['overdue', 'today', 'week'])], 'from' => 'nullable|date', 'to' => 'nullable|date',
-            'sort' => ['nullable', Rule::in(array_keys(self::SORTS))], 'view' => ['nullable', Rule::in(['list', 'board'])],
+            'sort' => ['nullable', Rule::in(array_keys(self::SORTS))], 'view' => ['nullable', Rule::in(['list', 'board'])], 'branch' => 'nullable|integer',
         ]);
     }
 
@@ -54,6 +54,7 @@ class LeadController extends Controller
             });
         }
         $q->when($withStage && ! empty($f['stage']), fn ($q) => $q->where('stage_id', $f['stage']))
+            ->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v))
             ->when($f['source'] ?? null, fn ($q, $v) => $q->where('source_id', $v))
             ->when($f['owner'] ?? null, fn ($q, $v) => match ($v) {
                 'me' => $q->where('owner_id', auth()->id()), 'none' => $q->whereNull('owner_id'), default => $q->where('owner_id', (int) $v),

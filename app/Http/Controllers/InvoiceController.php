@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\Payment;
 use App\Services\Billing;
 use App\Services\Pdf;
+use App\Support\Seller;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,9 +22,9 @@ class InvoiceController extends Controller
 {
     public function index(Request $request): Response
     {
-        $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(['draft', 'unpaid', 'partial', 'paid', 'overdue', 'credit_note'])]]);
-        $issued = fn () => $this->visible(Invoice::where(['type' => 'invoice', 'status' => 'issued']));
-        $page = $this->visible(Invoice::query())
+        $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(['draft', 'unpaid', 'partial', 'paid', 'overdue', 'credit_note'])], 'branch' => 'nullable|integer']);
+        $issued = fn () => $this->visible(Invoice::where(['type' => 'invoice', 'status' => 'issued']))->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v));
+        $page = $this->visible(Invoice::query())->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('customer_name', 'like', $this->like($v))->orWhere('number', 'like', $this->like($v))))
             ->when($f['status'] ?? null, fn ($q, $v) => match ($v) {
                 'draft' => $q->where('status', 'draft'), 'credit_note' => $q->where('type', 'credit_note'),
@@ -52,12 +54,13 @@ class InvoiceController extends Controller
         if ($quotation && ($open = Invoice::where(['quotation_id' => $quotation->id, 'type' => 'invoice'])->first()) && $open->total_paise > $open->creditedPaise()) {
             return redirect("/invoices/{$open->id}")->with('error', 'This quotation already has an invoice.');
         }
-        $invoice = DB::transaction(function () use ($lead, $quotation, $company) {
+        $branch = $quotation ? $quotation->branch_id : $lead->branch_id;
+        $invoice = DB::transaction(function () use ($lead, $quotation, $company, $branch) {
             $invoice = Invoice::create([
                 'lead_id' => $lead->id, 'move_id' => $lead->moves()->where('status', '!=', 'cancelled')->latest('id')->value('id'), 'quotation_id' => $quotation?->id,
                 'issue_date' => today(), 'due_date' => today()->addDays((int) $company->setting('invoice_due_days')), 'customer_name' => $quotation->customer_name ?? $lead->name,
                 'customer_phone' => $quotation->customer_phone ?? $lead->phone, 'customer_email' => $quotation->customer_email ?? $lead->email, 'customer_address' => $quotation->customer_address ?? $lead->address('pickup'),
-                'customer_gstin' => $quotation?->customer_gstin, 'place_of_supply' => $quotation->place_of_supply ?? $lead->pickup_state ?? $company->state_code ?? '07',
+                'customer_gstin' => $quotation?->customer_gstin, 'place_of_supply' => $quotation->place_of_supply ?? $lead->pickup_state ?? Seller::of($branch ? Branch::find($branch) : null)['state_code'] ?? '07', 'branch_id' => $branch,
                 'terms' => $company->setting('invoice_terms'), 'created_by' => auth()->id(),
             ]);
             if ($quotation) {
@@ -84,14 +87,14 @@ class InvoiceController extends Controller
     {
         $this->allow($invoice->lead);
         abort_unless($invoice->status === 'draft', 409, 'An issued document cannot be changed. Use a credit note.');
-        $data = $request->validate([...QuotationController::documentRules(), 'due_date' => 'nullable|date|after_or_equal:issue_date', 'reason' => 'nullable|string|max:200'], QuotationController::MESSAGES);
+        $data = $request->validate([...QuotationController::documentRules(), 'due_date' => 'nullable|date|after_or_equal:issue_date', 'reason' => 'nullable|string|max:200', 'branch_id' => ['nullable', $this->own('branches')]], QuotationController::MESSAGES);
         DB::transaction(function () use ($invoice, $data) {
             $lines = Billing::withTax($data['lines'], $data['issue_date']);
             $discount = $data['discount_paise'];
             unset($data['lines'], $data['discount_paise']);
             if ($invoice->type === 'credit_note') {
                 // Tax on a credit note must reverse the original invoice, so these stay as they were.
-                unset($data['place_of_supply'], $data['customer_gstin'], $data['customer_name']);
+                unset($data['place_of_supply'], $data['customer_gstin'], $data['customer_name'], $data['branch_id']);
             }
             $invoice->update($data);
             $invoice->setLines($lines, $discount);

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Branch;
+use App\Models\Invoice;
 use App\Support\India;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\DB;
@@ -9,12 +11,19 @@ use Illuminate\Support\Facades\DB;
 /** Hands out document numbers without gaps or repeats. Always call inside a transaction. */
 class Numbers
 {
-    public static function next(string $kind, ?\DateTimeInterface $date = null): string
+    public static function next(string $kind, ?\DateTimeInterface $date = null, ?Branch $branch = null): string
     {
         $period = India::financialYear($date ?? now());
-        $prefix = app(Tenant::class)->company()->setting($kind.'_prefix');
+        $own = in_array($kind, ['invoice', 'credit_note'], true) ? $branch?->{$kind.'_prefix'} : null;
+        $prefix = $own ?: app(Tenant::class)->company()->setting($kind.'_prefix');
+        // A branch series belongs to its prefix, so two branches that ever use the same prefix still never repeat a number.
+        $series = $own ? ($kind === 'invoice' ? 'inv' : 'cn').":{$own}" : $kind;
+        do {
+            $number = sprintf('%s/%s/%04d', $prefix, $period, self::take($series, $period));
+            // Only when a prefix was moved from a branch to the company or back.
+        } while (in_array($kind, ['invoice', 'credit_note'], true) && Invoice::where('number', $number)->exists());
 
-        return sprintf('%s/%s/%04d', $prefix, $period, self::take($kind, $period));
+        return $number;
     }
 
     public static function nextLead(): int

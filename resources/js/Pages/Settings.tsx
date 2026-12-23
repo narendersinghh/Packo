@@ -58,15 +58,6 @@ function Options({ settings, title, note, defs }: { settings: any; title: string
   )
 }
 
-function Rates({ rates }: { rates: Record<string, number> }) {
-  const [r, setR] = useState<Record<string, any>>(rates)
-  const rows: [string, string][] = [['base_charge', 'Base charge for every move (₹)'], ['included_km', 'Distance included in it (km)'], ['per_km', 'Each km after that (₹)'], ['transport_per_cft', 'Transport per CFT (₹)'], ['packing_per_cft', 'Packing per CFT (₹)'], ['loading_per_cft', 'Loading per CFT (₹)'], ['unloading_per_cft', 'Unloading per CFT (₹)'], ['floor_per_cft', 'Stairs: per CFT for each floor (₹)'], ['car', 'Each car (₹)'], ['bike', 'Each bike (₹)'], ['insurance_percent', 'Risk cover (% of declared value)']]
-  return (
-    <Card title="Rates for the price calculator"><p className="mb-3 text-muted">Packo suggests quotation lines from these. Leave 0 for anything you do not charge. Staff can change every suggested line.</p>
-      <form onSubmit={e => { e.preventDefault(); router.put('/settings/options', { rates: Object.fromEntries(rows.map(([k]) => [k, +r[k] || 0])) }, opt) }}><div className="grid gap-3 sm:grid-cols-3">{rows.map(([k, l]) => <Field key={k} label={l}><Input inputMode="decimal" className="num" value={r[k]} onChange={e => setR({ ...r, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></Field>)}</div><button className="btn-primary mt-4">Save rates</button></form></Card>
-  )
-}
-
 function Stages() {
   const { lookups } = useShared()
   const [edit, setEdit] = useState<any>(null)
@@ -95,11 +86,11 @@ export default function Settings({ tab: first, details, settings, fields, items,
       <div className="grid items-start gap-4 lg:grid-cols-[13rem_1fr]">
         <nav aria-label="Settings" className="flex gap-1 overflow-x-auto lg:flex-col">{TABS.map(([k, l]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => pick(k)} className={cx('min-h-10 rounded-lg px-3 text-left font-medium whitespace-nowrap', k === tab ? 'bg-brand-soft text-brand-text' : 'hover:bg-soft')}>{l}</button>)}</nav>
         <div className="min-w-0 space-y-4">
-          {tab === 'company' && <Company details={details} />}
+          {tab === 'company' && <><Company details={details} /><Card title="Branches"><p className="mb-3 text-muted">For companies with more than one office, each with its own address or GSTIN.</p><Link className="btn" href="/branches">Open branches</Link></Card></>}
           {tab === 'tax' && <><Note tone="warn">GST on moving depends on your registration, the customer and whether you issue an LR. Ask your accountant to check each rule, then tick Confirmed. Invoices cannot be issued with an unconfirmed rule.</Note>
             <ListCard list="taxes" title="Tax rules" single="tax rule" items={taxes} blank={{ mode: 'forward', rate: '', effective_from: today() }} label={(t: any) => <><span className="font-medium">{t.name}</span> {t.confirmed ? <Badge tone="good">Confirmed</Badge> : <Badge tone="warn">Not confirmed</Badge>}<span className="block text-sm text-muted">{t.mode === 'forward' ? `${t.rate}% charged on the invoice` : t.mode === 'reverse' ? `${t.rate}% paid by the customer (reverse charge)` : 'No tax'}{t.sac && `, SAC ${t.sac}`}, from {date(t.effective_from)}{t.effective_to && ` to ${date(t.effective_to)}`}</span></>}
               defs={[['name', 'Name staff will see'], ['mode', 'How tax works', [['forward', 'You charge it on the invoice'], ['reverse', 'The customer pays it (reverse charge)'], ['exempt', 'Exempt']]], ['rate', 'Rate (%)', 'number'], ['sac', 'SAC code'], ['note', 'Note printed on the document'], ['effective_from', 'Applies from', 'date'], ['effective_to', 'Applies until', 'date', 'Leave empty if it is still in force'], ['confirmed', 'Confirmed by our accountant', 'check', 'Changing the rate, type or SAC clears this, so tick it again after checking.']]} /></>}
-          {tab === 'rates' && <Rates rates={settings.rates} />}
+          {tab === 'rates' && <Card title="Rates for the price calculator"><p className="mb-3 text-muted">Packo suggests quotation lines from your rate cards: volume, distance, floors, packing, workers, vehicle and risk cover.</p><Link className="btn-primary" href="/rate-cards">Open rate cards</Link></Card>}
           {tab === 'stages' && <><Stages /><Card title="New leads"><Check label="Give each new lead to the next available person" checked={settings.auto_assign} onChange={e => router.put('/settings/options', { auto_assign: e.target.checked }, opt)} /><p className="text-sm text-muted">Choose who takes part on the Team page.</p></Card></>}
           {tab === 'lists' && <div className="grid items-start gap-4 xl:grid-cols-2"><ListCard list="sources" title="Lead sources" single="source" items={lookups.sources} blank={{}} label={(i: any) => i.name} defs={[['name', 'Name']]} /><ListCard list="reasons" title="Reasons for losing a lead" single="reason" items={lookups.lostReasons} blank={{}} label={(i: any) => i.name} defs={[['name', 'Reason']]} />
             <Card title="Task types"><Field label="Types" hint="Separate with commas"><Input value={types} onChange={e => setTypes(e.target.value)} /></Field><button className="btn-primary mt-3" onClick={() => router.put('/settings/options', { task_types: types.split(',').map(t => t.trim()).filter(Boolean) }, opt)}>Save types</button></Card></div>}
