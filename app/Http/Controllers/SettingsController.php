@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\CustomField;
 use App\Models\Lead;
 use App\Models\LibraryItem;
@@ -69,6 +70,11 @@ class SettingsController extends Controller
         // Both are kept in one numbered list, so the same prefix would give two documents the same number.
         if (($data['invoice_prefix'] ?? $company->setting('invoice_prefix')) === ($data['credit_note_prefix'] ?? $company->setting('credit_note_prefix'))) {
             throw ValidationException::withMessages(['credit_note_prefix' => 'Invoices and credit notes need different prefixes.']);
+        }
+        foreach (['invoice_prefix', 'credit_note_prefix'] as $field) {
+            if (isset($data[$field]) && Branch::where('invoice_prefix', $data[$field])->orWhere('credit_note_prefix', $data[$field])->exists()) {
+                throw ValidationException::withMessages([$field => 'A branch already uses this prefix. Choose another, so that each keeps its own numbers.']);
+            }
         }
         $company->update(['settings' => [...($company->settings ?? []), ...$data]]);
 

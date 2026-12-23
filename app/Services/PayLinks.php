@@ -335,7 +335,8 @@ class PayLinks
             $lead = Lead::withTrashed()->lockForUpdate()->findOrFail($refund->lead_id);
             $refund = OnlineRefund::lockForUpdate()->findOrFail($refund->id);
             $online = $refund->online()->with('link')->first();
-            if ($refund->status !== 'processed' || $refund->payment_id || $online->link->test || Billing::unallocated($lead->id) < $refund->amount_paise) {
+            // A receipt that staff cancelled is no longer in the books, so its refund must not take other money of the customer.
+            if ($refund->status !== 'processed' || $refund->payment_id || $online->link->test || $online->payment?->voided_at || Billing::unallocated($lead->id) < $refund->amount_paise) {
                 return false;
             }
             $payment = Billing::receive($lead, ['kind' => 'refund', 'amount_paise' => $refund->amount_paise, 'mode' => $online->payment?->mode ?? 'bank', 'reference' => $refund->provider_id,

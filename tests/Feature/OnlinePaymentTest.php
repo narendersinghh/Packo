@@ -253,4 +253,34 @@ class OnlinePaymentTest extends TestCase
         $this->assertSame(200000, Billing::unallocated($lead->id));
         $this->assertSame('paid', $link->fresh()->status);
     }
+
+    public function test_a_refund_of_a_cancelled_receipt_takes_no_other_money(): void
+    {
+        $this->connect();
+        $lead = $this->lead();
+        $link = $this->link($lead, 200000);
+        $this->paid($link);
+        $this->post('/payments/'.$lead->payments()->value('id').'/void', ['reason' => 'Returned']);
+        // The customer brings cash instead, and only then does Razorpay report the refund.
+        $this->post("/leads/{$lead->id}/payments", ['kind' => 'receipt', 'amount_paise' => 200000, 'mode' => 'cash', 'received_on' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->hook('refund.processed', ['refund' => ['id' => 'rfnd_1', 'payment_id' => 'pay_1', 'amount' => 200000, 'status' => 'processed'], 'payment' => $this->payment($link, ['status' => 'refunded'])])->assertOk();
+        PayLinks::check($lead->id);
+        $this->assertSame(200000, Billing::unallocated($lead->id));
+        $this->assertSame(0, $lead->payments()->where('kind', 'refund')->count());
+    }
+
+    public function test_events_of_another_company_or_in_another_currency_book_nothing(): void
+    {
+        $this->connect();
+        $lead = $this->lead();
+        $link = $this->link($lead, 200000);
+        $this->paid($link, ['currency' => 'USD'])->assertOk();
+        // The other company signs with its own secret, but names the link of the first one.
+        $this->on($this->company('Second Movers', 'admin@second.test'));
+        $c = Connection::create(['provider' => 'razorpay', 'active' => true, 'config' => ['mode' => 'live', 'key_id' => 'rzp_live_b', 'key_secret' => 'b', 'webhook_secret' => 'b']]);
+        $body = json_encode(['event' => 'payment_link.paid', 'payload' => ['payment_link' => ['entity' => ['id' => $link->provider_id, 'order_id' => $link->order_id, 'reference_id' => $link->reference]], 'payment' => ['entity' => $this->payment($link)]]]);
+        $this->call('POST', parse_url($c->hookUrl(), PHP_URL_PATH), server: ['HTTP_X_RAZORPAY_SIGNATURE' => hash_hmac('sha256', $body, 'b'), 'CONTENT_TYPE' => 'application/json'], content: $body)->assertOk();
+        $this->on($this->admin);
+        $this->assertSame([0, 0, 'open'], [$lead->payments()->count(), OnlinePayment::count(), $link->fresh()->status]);
+    }
 }

@@ -7,6 +7,9 @@ use App\Models\Connection;
 use App\Models\HookEvent;
 use App\Models\Invoice;
 use App\Models\Lead;
+use App\Models\LostReason;
+use App\Services\LeadCapture;
+use App\Services\Leads;
 use App\Services\PayLinks;
 use App\Services\StorageBilling;
 use Illuminate\Http\Client\Request;
@@ -95,5 +98,27 @@ class HostileReviewTest extends TestCase
         $this->on($this->admin);
         $this->assertSame(['done', 'new'], [HookEvent::where('event_id', 'old')->value('status'), $new->fresh()->status ?? 'new']);
         $this->assertSame('9876500001', Lead::sole()->phone);
+    }
+
+    public function test_a_stranger_who_knows_the_phone_number_cannot_redirect_the_papers(): void
+    {
+        $lead = $this->lead(['email' => null, 'drop_city' => null]);
+        LeadCapture::take('website', ['external_id' => 'a', 'phone' => '9000000001', 'email' => 'stranger@bad.example', 'drop_city' => 'Delhi']);
+        $this->assertSame([null, 'Delhi'], [$lead->fresh()->email, $lead->fresh()->drop_city]);
+        // Staff see it and can enter it after asking the customer.
+        $this->assertStringContainsString('stranger@bad.example', $lead->activities()->where('type', 'enquiry')->value('body'));
+
+        $lead->update(['email' => 'asha@home.example']);
+        Leads::moveTo($lead->fresh('stage'), Leads::stage('lost'), LostReason::first()->id);
+        LeadCapture::take('website', ['external_id' => 'b', 'phone' => '9000000001', 'email' => 'stranger@bad.example']);
+        $this->assertSame('asha@home.example', $lead->fresh()->email);
+    }
+
+    public function test_the_company_cannot_take_the_number_series_of_a_branch(): void
+    {
+        $this->post('/branches', ['name' => 'Delhi', 'address' => 'Delhi office road', 'state_code' => '07', 'gstin' => '07AAAAA0000A1Z3', 'invoice_prefix' => 'DEL', 'credit_note_prefix' => 'DELC'])->assertSessionHasNoErrors();
+        $this->put('/settings/options', ['invoice_prefix' => 'DEL'])->assertSessionHasErrors('invoice_prefix');
+        $this->put('/settings/options', ['credit_note_prefix' => 'DELC'])->assertSessionHasErrors('credit_note_prefix');
+        $this->put('/settings/options', ['invoice_prefix' => 'HO'])->assertSessionHasNoErrors();
     }
 }
