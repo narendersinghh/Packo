@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Quotation;
 use App\Services\Billing;
+use App\Services\PayLinks;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** The only pages a customer can open. The private link decides which quotation and company they see. */
@@ -32,12 +34,30 @@ class PublicQuotationController extends Controller
             $quotation->lead?->log('quotation', "Customer opened quotation {$quotation->label()}");
         }
 
-        return view('public.quotation', ['doc' => $quotation->load('lines'), 'company' => $quotation->company, 'token' => $token]);
+        [$due, $invoice] = PayLinks::connected() ? PayLinks::due($quotation) : [0, null];
+
+        return view('public.quotation', ['doc' => $quotation->load('lines'), 'company' => $quotation->company, 'token' => $token, 'due' => $due, 'invoice' => $invoice]);
     }
 
     public function pdf(string $token): Response
     {
         return QuotationController::render($this->find($token));
+    }
+
+    /** Sends the customer to Razorpay for the advance or the invoice balance. Opening it twice gives the same payment page. */
+    public function pay(string $token): RedirectResponse
+    {
+        $quotation = $this->find($token);
+        [$due, $invoice] = PayLinks::due($quotation);
+        if (! $due || ! $quotation->lead) {
+            return redirect()->route('quote.public', $token);
+        }
+        try {
+            return redirect()->away(PayLinks::create($quotation->lead, $due, $invoice, $quotation)->url);
+        } catch (ValidationException) {
+            // The reason is for staff. They see it next to the link on the lead.
+            return redirect()->route('quote.public', $token)->withErrors(['pay' => 'The payment page did not open. Please try again in a few minutes, or call us.']);
+        }
     }
 
     public function accept(Request $request, string $token): RedirectResponse

@@ -9,12 +9,13 @@ export const blankLine = (rule: number | null): Line => ({ description: '', qty:
 export const defaultRule = (rules: TaxRule[]) => (rules.length === 1 ? rules[0].id : null)
 
 /** Priced lines with a tax rule each, plus totals. Shared by quotations and invoices. */
-export default function LineEditor({ lines, rules, discount, state, errors, locked, saved, onLines, onDiscount }: {
-  lines: Line[]; rules: TaxRule[]; discount: number; state: string; errors: Record<string, any>; locked?: boolean; saved?: any; onLines: (l: Line[]) => void; onDiscount: (n: number) => void
+export default function LineEditor({ lines, rules, discount, state, home, errors, locked, saved, onLines, onDiscount }: {
+  lines: Line[]; rules: TaxRule[]; discount: number; state: string; home?: string | null; errors: Record<string, any>; locked?: boolean; saved?: any; onLines: (l: Line[]) => void; onDiscount: (n: number) => void
 }) {
   const { company, user } = useShared()
   const change = (n: number, p: Partial<Line>) => onLines(lines.map((l, i) => (i === n ? { ...l, ...p } : l)))
-  const same = company.state === state
+  const from = home ?? company.state
+  const same = from === state
   const live = preview(lines, rules, discount, same)
   const t = locked && saved ? { subtotal: saved.subtotal_paise, discount: saved.discount_paise, tax: saved.cgst_paise + saved.sgst_paise + saved.igst_paise, total: saved.total_paise } : live
   const unconfirmed = lines.some(l => rules.find(r => r.id === l.tax_rule_id && !r.confirmed))
@@ -23,7 +24,7 @@ export default function LineEditor({ lines, rules, discount, state, errors, lock
   return (
     <div>
       {lineError && <Note tone="bad" className="mb-3">{lineError}</Note>}
-      {!company.state && <Note tone="warn" className="mb-3">Add your company state in Settings, so CGST, SGST and IGST are worked out correctly.</Note>}
+      {!from && <Note tone="warn" className="mb-3">Add your company state in Settings, so CGST, SGST and IGST are worked out correctly.</Note>}
       <ul className="space-y-3">
         {lines.map((l, n) => (
           <li key={n} className="grid grid-cols-12 items-end gap-2 border-b border-line pb-3">

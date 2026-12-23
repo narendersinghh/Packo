@@ -16,6 +16,15 @@
 
     @if ($doc->status === 'accepted')
         <p role="status" class="mt-6 rounded-xl bg-good-soft p-4 text-good"><strong>Accepted. Thank you, {{ $doc->customer_name }}.</strong><br>{{ $company->name }} will contact you to confirm the date.</p>
+        @if ($due > 0)
+            <section class="card mt-4 p-5">
+                <h2 class="text-lg font-bold">{{ $invoice ? 'Pay invoice '.$invoice->number : 'Pay the advance' }}</h2>
+                <p class="mt-1 text-muted">{{ $invoice ? 'This is the balance still to pay.' : 'The advance confirms your booking.' }} You pay on a secure Razorpay page by UPI, card or bank.</p>
+                @error('pay')<p role="alert" class="mt-3 rounded-lg bg-bad-soft px-3 py-2 text-bad">{{ $message }}</p>@enderror
+                <a class="btn-primary mt-4 w-full" rel="nofollow" href="/q/{{ $token }}/pay">Pay {{ India::money($due) }}</a>
+                <p class="mt-3 text-sm text-muted">Already paid? It can take a few minutes to show here.</p>
+            </section>
+        @endif
     @elseif ($doc->status === 'rejected')
         <p role="status" class="mt-6 rounded-xl bg-soft p-4">You declined this quotation. Call us if you would like changes.</p>
     @endif

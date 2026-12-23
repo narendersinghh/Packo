@@ -13,7 +13,7 @@ class Invoice extends Record
 
     public const LINE_TYPE = 'invoice';
 
-    protected $casts = ['issue_date' => 'date:Y-m-d', 'due_date' => 'date:Y-m-d', 'issued_at' => 'datetime'];
+    protected $casts = ['issue_date' => 'date:Y-m-d', 'due_date' => 'date:Y-m-d', 'issued_at' => 'datetime', 'seller' => 'array'];
 
     public function lead(): BelongsTo
     {

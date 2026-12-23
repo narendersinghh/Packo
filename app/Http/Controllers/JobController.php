@@ -28,9 +28,9 @@ class JobController extends Controller
 {
     public function index(Request $request): Response
     {
-        $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(Move::STATUSES)]]);
+        $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(Move::STATUSES)], 'branch' => 'nullable|integer']);
         $page = $this->visible(Move::query())->with('lead:id,name,phone,pickup_city,drop_city')
-            ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
+            ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('number', 'like', $this->like($v))->orWhere('vehicle_number', 'like', $this->like($v))
                 ->orWhereHas('lead', fn ($q) => $q->where('name', 'like', $this->like($v)))))
             ->orderByRaw("status in ('closed', 'cancelled')")->orderByRaw('loading_date is null')->orderBy('loading_date')->paginate(25);

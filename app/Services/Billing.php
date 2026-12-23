@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Jobs\CheckPayLinks;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\Move;
@@ -12,7 +14,6 @@ use App\Models\Quotation;
 use App\Models\Task;
 use App\Models\TaxRule;
 use App\Support\India;
-use App\Support\Tenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -77,8 +78,9 @@ class Billing
             if ($invoice->status !== 'draft') {
                 self::fail('status', 'This document is already issued.');
             }
-            $company = app(Tenant::class)->company();
-            if (! $company->state_code || ! $company->address) {
+            $branch = $invoice->branch_id ? Branch::findOrFail($invoice->branch_id) : null;
+            $seller = $invoice->issuer();
+            if (! $seller['state_code'] || ! $seller['address']) {
                 self::fail('status', 'Add your company address and state in Settings first.');
             }
             if ($invoice->total_paise <= 0) {
@@ -88,8 +90,12 @@ class Billing
             if ($rules->contains(null) || TaxRule::whereIn('id', $rules)->where('confirmed', false)->exists()) {
                 self::fail('status', 'A tax rule on this document is not confirmed yet. An admin can confirm it in Settings, Tax rules, after checking with your accountant.');
             }
-            if ($company->gstin === null && $invoice->cgst_paise + $invoice->sgst_paise + $invoice->igst_paise > 0) {
-                self::fail('status', 'GST cannot be charged without a company GSTIN. Add it in Settings.');
+            if (! $seller['gstin'] && $invoice->cgst_paise + $invoice->sgst_paise + $invoice->igst_paise > 0) {
+                self::fail('status', $branch ? "GST cannot be charged from {$branch->name} without its own GSTIN. Add it in Settings, Branches." : 'GST cannot be charged without a company GSTIN. Add it in Settings.');
+            }
+            // The branch may have moved to another state since the draft was saved.
+            if ($branch && $invoice->type === 'invoice' && ($seller['state_code'] === $invoice->place_of_supply ? $invoice->igst_paise : $invoice->cgst_paise + $invoice->sgst_paise) > 0) {
+                self::fail('status', 'The state of this branch has changed since this draft was saved. Save the draft again, check the tax, then issue it.');
             }
 
             if ($invoice->type === 'credit_note') {
@@ -100,7 +106,7 @@ class Billing
             }
             // The number and date are fixed together, so numbers stay in date order.
             $invoice->update(['status' => 'issued', 'issued_at' => now(), 'issue_date' => today(), 'balance_paise' => $invoice->type === 'invoice' ? $invoice->total_paise : 0,
-                'number' => Numbers::next($invoice->type, today())]);
+                'number' => Numbers::next($invoice->type, today(), $branch), 'seller' => $branch ? $seller : null]);
             $label = $invoice->type === 'invoice' ? 'Invoice' : 'Credit note';
             $invoice->lead->log('invoice', "{$label} {$invoice->number} issued for ".India::money($invoice->total_paise));
 
@@ -109,6 +115,7 @@ class Billing
             } else {
                 self::releaseExcess($original);
             }
+            CheckPayLinks::dispatch($invoice->lead_id);
         });
     }
 
@@ -155,6 +162,7 @@ class Billing
         $invoice->refreshBalance();
     }
 
+    /** With keep_rest, money above the invoice balance stays as an advance. Online payments need it: that money has already arrived. */
     public static function receive(Lead $lead, array $data): Payment
     {
         return DB::transaction(function () use ($lead, $data) {
@@ -162,7 +170,7 @@ class Billing
             $invoice = null;
             if (! empty($data['invoice_id'])) {
                 $invoice = Invoice::where(['lead_id' => $lead->id, 'type' => 'invoice', 'status' => 'issued'])->lockForUpdate()->findOrFail($data['invoice_id']);
-                if ($data['amount_paise'] > $invoice->balance_paise) {
+                if ($data['amount_paise'] > $invoice->balance_paise && empty($data['keep_rest'])) {
                     self::fail('amount_paise', 'This is more than the balance of '.India::money($invoice->balance_paise).'.');
                 }
             }
@@ -174,14 +182,15 @@ class Billing
                 'lead_id' => $lead->id, 'move_id' => $invoice?->move_id ?? $lead->moves()->latest('id')->value('id'),
                 'number' => Numbers::next('receipt', new \DateTimeImmutable($data['received_on'])), 'recorded_by' => auth()->id(),
             ]);
-            if ($invoice) {
-                PaymentAllocation::create(['payment_id' => $payment->id, 'invoice_id' => $invoice->id, 'amount_paise' => $payment->amount_paise]);
+            if ($invoice && ($use = min($payment->amount_paise, (int) $invoice->balance_paise)) > 0) {
+                PaymentAllocation::create(['payment_id' => $payment->id, 'invoice_id' => $invoice->id, 'amount_paise' => $use]);
                 $invoice->refreshBalance();
             }
             $lead->log('payment', ($payment->kind === 'refund' ? 'Refunded ' : 'Received ').India::money($payment->amount_paise)." ({$payment->number})");
             if ($payment->kind === 'receipt') {
                 Automations::fire('payment_received', $lead, ['key' => "payment:{$payment->id}"]);
             }
+            CheckPayLinks::dispatch($lead->id);
 
             return $payment;
         });

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Branch;
 use App\Models\CustomField;
 use App\Models\LostReason;
 use App\Models\Source;
@@ -27,6 +28,7 @@ class Lookups
             'lostReasons' => LostReason::orderBy('name')->get(['id', 'name'])->toArray(),
             'fields' => CustomField::where('active', true)->orderBy('position')->get(['id', 'label', 'type', 'options', 'required'])->toArray(),
             'users' => User::inCompany()->orderBy('name')->get(['id', 'name', 'role', 'active'])->toArray(),
+            'branches' => Branch::orderBy('name')->get(['id', 'name', 'state_code', 'active'])->toArray(),
             'taskTypes' => $tenant->company()->setting('task_types'),
         ]);
     }

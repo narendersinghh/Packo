@@ -7,7 +7,7 @@
     elseif ($doc->due_date) { $meta['Due'] = $doc->due_date->format('d M Y'); }
 @endphp
 @include('pdf.style')
-@include('pdf.head', ['heading' => $credit ? 'CREDIT NOTE' : ($company->gstin ? ($taxed ? 'TAX INVOICE' : 'BILL OF SUPPLY') : 'INVOICE'), 'meta' => $meta])
+@include('pdf.head', ['heading' => $credit ? 'CREDIT NOTE' : ($doc->issuer()['gstin'] ? ($taxed ? 'TAX INVOICE' : 'BILL OF SUPPLY') : 'INVOICE'), 'meta' => $meta])
 @include('pdf.party', ['right' => $doc->move ? '<span class="cap">Job</span><br>'.e($doc->move->number).'<br>' : ''])
 @include('pdf.lines')
 @unless ($credit)

@@ -3,6 +3,7 @@ import { FileText, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { date, MODES, money, plain, useShared, waLink, type Line, type TaxRule } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
+import { BranchField, useHomeState } from '../../parts/Branch'
 import LineEditor, { blankLine, defaultRule } from '../../parts/LineEditor'
 import { PAY_TONE } from '../../parts/tones'
 import { Area, Badge, Card, Confirm, Empty, Field, Input, Note, Page, Select } from '../../ui'
@@ -12,11 +13,12 @@ function Show({ invoice: i, lead, taxRules, unallocated }: { invoice: any; lead:
   const locked = i.status !== 'draft'
   const credit = i.type === 'credit_note'
   const f = useForm<Record<string, any>>({
-    issue_date: i.issue_date, due_date: i.due_date ?? '', customer_name: i.customer_name, customer_phone: i.customer_phone ?? '', customer_email: i.customer_email ?? '', customer_address: i.customer_address ?? '', customer_gstin: i.customer_gstin ?? '', place_of_supply: i.place_of_supply, discount_paise: i.discount_paise, terms: i.terms ?? '', reason: i.reason ?? '',
+    issue_date: i.issue_date, due_date: i.due_date ?? '', customer_name: i.customer_name, customer_phone: i.customer_phone ?? '', customer_email: i.customer_email ?? '', customer_address: i.customer_address ?? '', customer_gstin: i.customer_gstin ?? '', place_of_supply: i.place_of_supply, discount_paise: i.discount_paise, branch_id: i.branch_id ?? null, terms: i.terms ?? '', reason: i.reason ?? '',
     lines: (i.lines.length ? i.lines.map((l: any) => ({ description: l.description, qty: l.qty, unit: l.unit, rate_paise: l.rate_paise, tax_rule_id: l.tax_rule_id, tax_mode: l.tax_mode, tax_rate: l.tax_rate })) : [blankLine(defaultRule(taxRules))]) as Line[],
   })
   const [open, setOpen] = useState<'issue' | 'delete' | 'pay' | null>(null)
   const [error, setError] = useState('')
+  const home = useHomeState(f.data.branch_id)
   const bind = (k: string) => ({ disabled: locked, value: f.data[k] ?? '', onChange: (e: any) => f.setData(k, e.target.value) })
   const name = credit ? 'Credit note' : 'Invoice'
   // Save first, so the issued document always matches what is on the screen.
@@ -36,8 +38,9 @@ function Show({ invoice: i, lead, taxRules, unallocated }: { invoice: any; lead:
           <Field label="Place of supply" error={f.errors.place_of_supply}><Select {...bind('place_of_supply')} disabled={locked || credit}>{Object.entries(lookups.states).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</Select></Field>
           <Field label="Billing address" className="sm:col-span-2" error={f.errors.customer_address}><Input {...bind('customer_address')} /></Field>
           <Field label="Date" hint={locked ? undefined : 'Set to the day you issue it'}><Input type="date" {...bind('issue_date')} disabled /></Field>{credit ? <Field label="Reason" error={f.errors.reason}><Input {...bind('reason')} /></Field> : <Field label="Due date" error={f.errors.due_date}><Input type="date" {...bind('due_date')} /></Field>}
+          <BranchField disabled={locked || credit} value={f.data.branch_id} error={f.errors.branch_id} hint={locked ? undefined : 'Its address, GSTIN and state are used.'} onChange={v => f.setData('branch_id', v)} />
         </div></Card>
-        <Card title={credit ? 'Amounts to credit' : 'Lines'}><LineEditor lines={f.data.lines} rules={taxRules} discount={f.data.discount_paise} state={f.data.place_of_supply} errors={f.errors} locked={locked} saved={i} onLines={l => f.setData('lines', l)} onDiscount={d => f.setData('discount_paise', d)} /></Card>
+        <Card title={credit ? 'Amounts to credit' : 'Lines'}><LineEditor lines={f.data.lines} rules={taxRules} discount={f.data.discount_paise} state={f.data.place_of_supply} home={i.seller?.state_code ?? home} errors={f.errors} locked={locked} saved={i} onLines={l => f.setData('lines', l)} onDiscount={d => f.setData('discount_paise', d)} /></Card>
         {!credit && !locked && <Card title="Terms"><Area aria-label="Terms" rows={4} {...bind('terms')} className="mt-0!" /></Card>}
         {!credit && locked && <Card title="Payments and credits" flush>{i.allocations.length || i.credit_notes.length ? <ul className="divide-y divide-line">{i.allocations.map((a: any) => <li key={a.id} className="flex justify-between px-4 py-2.5"><span><a className="link" href={`/payments/${a.payment.id}/pdf`} target="_blank" rel="noopener">{a.payment.number}</a> <span className="text-muted">{date(a.payment.received_on)}, {MODES[a.payment.mode]}</span></span><span className="num">{money(a.amount_paise)}</span></li>)}{i.credit_notes.map((n: any) => <li key={`c${n.id}`} className="flex justify-between px-4 py-2.5"><Link className="link" href={`/invoices/${n.id}`}>{n.number ?? 'Credit note draft'}</Link><span className="num">{n.status === 'issued' ? money(n.total_paise) : 'Not issued'}</span></li>)}</ul> : <Empty title="No payment yet" />}</Card>}
       </div>

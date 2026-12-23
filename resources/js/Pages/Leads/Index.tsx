@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react'
 import { Download, LayoutGrid, List, Phone, SlidersHorizontal, Upload } from 'lucide-react'
 import { useState, type DragEvent } from 'react'
 import { clean, compact, cx, date, shortDate, useShared, when, type Lead, type Paged } from '../../lib'
+import { BranchFilter } from '../../parts/Branch'
 import { CallForm, Due, LostReason, userName } from '../../parts/forms'
 import ImportLeads from '../../parts/ImportLeads'
 import { Badge, Card, Confirm, Dot, Empty, Field, go, Input, Modal, Page, Pager, SearchBox, Select, Stars, Table, Tabs } from '../../ui'
@@ -43,6 +44,7 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
         <SearchBox value={filters.q ?? ''} onSearch={q => set({ q })} placeholder="Name, phone or number" />
         <button className="btn md:hidden" aria-expanded={more} onClick={() => setMore(!more)}><SlidersHorizontal size={16} aria-hidden /> Filters</button>
         <div className={cx('flex-wrap items-center gap-2 md:contents', more ? 'flex w-full' : 'hidden')}>
+        <BranchFilter value={filters.branch} onChange={branch => set({ branch })} />
         <Select aria-label="Source" className="mt-0! w-auto!" value={filters.source ?? ''} onChange={e => set({ source: e.target.value })}><option value="">Any source</option>{lookups.sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
         {user.manage && <Select aria-label="Owner" className="mt-0! w-auto!" value={filters.owner ?? ''} onChange={e => set({ owner: e.target.value })}><option value="">Any owner</option><option value="me">My leads</option><option value="none">No owner</option>{lookups.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
         <Select aria-label="Follow-up" className="mt-0! w-auto!" value={filters.follow ?? ''} onChange={e => set({ follow: e.target.value })}><option value="">Any follow-up</option><option value="overdue">Late</option><option value="today">Today</option><option value="week">Next 7 days</option></Select>

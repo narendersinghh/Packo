@@ -3,11 +3,12 @@ import { usePage } from '@inertiajs/react'
 export interface Stage { id: number; name: string; color: string; kind: 'open' | 'booked' | 'won' | 'lost'; is_initial: boolean }
 export interface Named { id: number; name: string }
 export interface Person extends Named { role: string; active: boolean }
+export interface Branch extends Named { state_code: string; active: boolean }
 export interface Field { id: number; label: string; type: string; options: string[] | null; required: boolean; active?: boolean }
 export interface Shared {
   user: { id: number; name: string; email: string; role: string; available: boolean; manage: boolean; admin: boolean }
   company: { name: string; state: string | null; theme: Theme }
-  lookups: { stages: Stage[]; sources: Named[]; lostReasons: Named[]; fields: Field[]; users: Person[]; taskTypes: string[]; states: Record<string, string> }
+  lookups: { stages: Stage[]; sources: Named[]; lostReasons: Named[]; fields: Field[]; users: Person[]; branches: Branch[]; taskTypes: string[]; states: Record<string, string> }
   dueTasks: number
   flash: { success?: string; error?: string; link?: string }
   errors: Record<string, string>

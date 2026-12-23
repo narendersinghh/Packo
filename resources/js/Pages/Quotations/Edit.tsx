@@ -2,40 +2,56 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { FileText, Link2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { date, plain, telLink, useShared, waLink, when, type Line, type TaxRule, xsrf } from '../../lib'
+import { BranchField, useHomeState } from '../../parts/Branch'
 import LineEditor, { blankLine, defaultRule } from '../../parts/LineEditor'
 import { QUOTE_TONE } from '../../parts/tones'
 import { Area, Badge, Card, Confirm, Field, Input, Modal, Money, Note, Page, Select } from '../../ui'
 
+interface RateCard { id: number; name: string; vehicles: { name: string; cft: number }[] }
 
-function Calculator({ start, onUse, onClose }: { start: Record<string, any>; onUse: (l: any[]) => void; onClose: () => void }) {
-  const [v, setV] = useState<Record<string, any>>({ km: '', cars: 0, bikes: 0, ...start })
+function Calculator({ start, cards, onUse, onClose }: { start: Record<string, any>; cards: RateCard[]; onUse: (l: any[]) => void; onClose: () => void }) {
+  const { user } = useShared()
+  const [v, setV] = useState<Record<string, any>>({ km: '', cars: '', bikes: '', workers: '', days: '1', trips: '1', card_id: cards[0]?.id ?? '', vehicle: '', ...start })
   const [msg, setMsg] = useState('')
-  const box = (k: string, label: string, hint?: string) => <Field label={label} hint={hint}><Input inputMode="decimal" value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
+  const [found, setFound] = useState<{ lines: any[]; missing: string[] } | null>(null)
+  const card = cards.find(c => c.id === +v.card_id)
+  const truck = v.vehicle === '' ? undefined : card?.vehicles[+v.vehicle]
+  const set = (p: Record<string, any>) => { setFound(null); setMsg(''); setV({ ...v, ...p }) }
+  const box = (k: string, label: string, hint?: string) => <Field label={label} hint={hint}><Input inputMode="decimal" value={v[k]} onChange={e => set({ [k]: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
   const run = async () => {
-    const r = await fetch('/quotations/calculate', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, +x || 0]))) })
-    const lines = r.ok ? await r.json() : null
-    if (!lines) setMsg('Check the numbers and try again.')
-    else if (!lines.length) setMsg('Your rates are not set yet. An admin can enter them in Settings, Rates.')
-    else onUse(lines)
+    const { card_id, vehicle, ...n } = v
+    const r = await fetch('/quotations/calculate', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify({ ...Object.fromEntries(Object.entries(n).map(([k, x]) => [k, +x || 0])), days: +v.days || 1, trips: +v.trips || 1, card_id: card_id || null, vehicle: vehicle === '' ? null : +vehicle }) }).catch(() => null)
+    const got = r?.ok ? await r.json() : null
+    if (!got) setMsg('Check the numbers and try again.')
+    else if (!got.lines.length) setMsg('There are no rates for this yet. An admin can enter them in Settings, Rates.')
+    else if (got.missing.length) setFound(got)
+    else onUse(got.lines)
   }
   return (
-    <Modal title="Work out the price" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={run}>Fill in lines</button></>}>
-      {msg && <Note tone="warn" className="mb-3">{msg}</Note>}
-      <div className="grid grid-cols-2 gap-3">{box('cft', 'Volume (CFT)')}{box('km', 'Distance (km)')}{box('stair_floors', 'Floors by stairs', 'Both ends added, where there is no lift')}{box('declared_value', 'Declared value (₹)')}{box('cars', 'Cars')}{box('bikes', 'Bikes')}</div>
+    <Modal title="Work out the price" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={() => (found ? onUse(found.lines) : run())}>{found ? 'Use these lines' : 'Fill in lines'}</button></>}>
+      {msg && <Note tone="warn" className="mb-3">{msg} {user.admin && msg.includes('Settings') && <Link className="font-semibold underline" href="/rate-cards">Open rate cards</Link>}</Note>}
+      {found && <Note tone="warn" className="mb-3">Your rates have no price for: {found.missing.join(', ')}. If you charge for this, add a line yourself.</Note>}
+      {truck && truck.cft > 0 && +v.cft > truck.cft * (+v.trips || 1) && <Note tone="warn" className="mb-3">{truck.name} holds {truck.cft} CFT, which is less than this move needs. Choose a bigger vehicle or more trips.</Note>}
+      <div className="grid grid-cols-2 gap-3">
+        {cards.length > 1 && <Field label="Rate card" className="col-span-2"><Select value={v.card_id} onChange={e => set({ card_id: e.target.value, vehicle: '' })}>{cards.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>}
+        {box('cft', 'Volume (CFT)')}{box('km', 'Distance (km)')}
+        {card && card.vehicles.length > 0 && <><Field label="Vehicle"><Select value={v.vehicle} onChange={e => set({ vehicle: e.target.value })}><option value="">No vehicle charge</option>{card.vehicles.map((x, i) => <option key={i} value={i}>{x.name}{x.cft > 0 && ` (${x.cft} CFT)`}</option>)}</Select></Field>{box('trips', 'Trips')}</>}
+        {box('stair_floors', 'Floors by stairs', 'Both ends added, where there is no lift')}{box('declared_value', 'Declared value (₹)')}{box('workers', 'Workers')}{box('days', 'Days of work')}{box('cars', 'Cars')}{box('bikes', 'Bikes')}</div>
     </Modal>
   )
 }
 
-function Edit({ quotation: q, lead, taxRules, survey, stairFloors, jobId, message }: { quotation: any; lead: any; taxRules: TaxRule[]; survey: any; stairFloors: number; jobId?: number; message?: string }) {
+function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId, message }: { quotation: any; cards: RateCard[]; lead: any; taxRules: TaxRule[]; survey: any; stairFloors: number; jobId?: number; message?: string }) {
   const { lookups } = useShared()
   const locked = !!q.id && q.status !== 'draft'
   const firstRule = defaultRule(taxRules)
   const f = useForm<Record<string, any>>({
     issue_date: q.issue_date, valid_until: q.valid_until, customer_name: q.customer_name ?? '', customer_phone: q.customer_phone ?? '', customer_email: q.customer_email ?? '', customer_address: q.customer_address ?? '', customer_gstin: q.customer_gstin ?? '',
-    place_of_supply: q.place_of_supply, moving_from: q.moving_from ?? '', moving_to: q.moving_to ?? '', move_date: q.move_date ?? '', total_cft: q.total_cft ?? 0, survey_id: q.survey_id ?? null, discount_paise: q.discount_paise ?? 0, advance_paise: q.advance_paise ?? 0,
+    place_of_supply: q.place_of_supply, moving_from: q.moving_from ?? '', moving_to: q.moving_to ?? '', move_date: q.move_date ?? '', total_cft: q.total_cft ?? 0, survey_id: q.survey_id ?? null, branch_id: q.branch_id ?? null, discount_paise: q.discount_paise ?? 0, advance_paise: q.advance_paise ?? 0,
     terms: q.terms ?? '', notes: q.notes ?? '', lines: (q.lines.length ? q.lines.map((l: any) => ({ description: l.description, qty: l.qty, unit: l.unit, rate_paise: l.rate_paise, tax_rule_id: l.tax_rule_id, tax_mode: l.tax_mode, tax_rate: l.tax_rate })) : [blankLine(firstRule)]) as Line[],
   })
   const [open, setOpen] = useState<'calc' | 'delete' | 'accept' | null>(null)
+  const home = useHomeState(f.data.branch_id)
   const status = q.expired ? 'expired' : q.status
   const bind = (k: string) => ({ disabled: locked, value: f.data[k] ?? '', onChange: (e: any) => f.setData(k, e.target.value) })
   const save = () => (q.id ? f.put(`/quotations/${q.id}`, { preserveScroll: true }) : f.post(`/leads/${lead.id}/quotations`))
@@ -62,13 +78,14 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, jobId, messag
           <Field label="Place of supply" className="sm:col-span-2" hint="Business: its GST state. Others: the state where goods are picked up." error={f.errors.place_of_supply}><Select {...bind('place_of_supply')}>{Object.entries(lookups.states).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</Select></Field>
           <Field label="Moving from" className="sm:col-span-2" error={f.errors.moving_from}><Input {...bind('moving_from')} /></Field><Field label="Moving to" className="sm:col-span-2" error={f.errors.moving_to}><Input {...bind('moving_to')} /></Field>
           <Field label="Moving date" error={f.errors.move_date}><Input type="date" {...bind('move_date')} /></Field><Field label="Volume (CFT)" error={f.errors.total_cft}><Input inputMode="decimal" {...bind('total_cft')} /></Field><Field label="Quotation date" error={f.errors.issue_date}><Input type="date" {...bind('issue_date')} /></Field><Field label="Valid until" error={f.errors.valid_until}><Input type="date" {...bind('valid_until')} /></Field>
+          <BranchField disabled={locked} value={f.data.branch_id} error={f.errors.branch_id} hint={locked ? undefined : 'Its state decides the GST.'} onChange={v => f.setData('branch_id', v)} />
         </div></Card>
         <Card title="Price" actions={!locked && <button className="btn" onClick={() => setOpen('calc')}>Work out from rates</button>}>
-          <LineEditor lines={f.data.lines} rules={taxRules} discount={f.data.discount_paise} state={f.data.place_of_supply} errors={f.errors} locked={locked} saved={q} onLines={l => f.setData('lines', l)} onDiscount={d => f.setData('discount_paise', d)} />
+          <LineEditor lines={f.data.lines} rules={taxRules} discount={f.data.discount_paise} state={f.data.place_of_supply} home={home} errors={f.errors} locked={locked} saved={q} onLines={l => f.setData('lines', l)} onDiscount={d => f.setData('discount_paise', d)} />
         </Card>
         <Card title="Advance, notes and terms"><div className="grid gap-3 sm:grid-cols-2"><Field label="Advance to confirm the booking (₹)" error={f.errors.advance_paise}><Money disabled={locked} value={f.data.advance_paise} onChange={v => f.setData('advance_paise', v)} /></Field><Field label="Notes for the customer" error={f.errors.notes}><Input {...bind('notes')} /></Field><Field label="Terms" className="sm:col-span-2" error={f.errors.terms}><Area rows={5} {...bind('terms')} /></Field></div></Card>
       </div>
-      {open === 'calc' && <Calculator start={{ cft: survey?.total_cft ?? f.data.total_cft ?? '', stair_floors: stairFloors, declared_value: (survey?.declared ?? 0) / 100 }} onClose={() => setOpen(null)} onUse={ls => { const keep = f.data.lines.filter((l: Line) => l.description.trim()); const rule = f.data.lines[0]?.tax_rule_id ?? firstRule; f.setData('lines', [...keep, ...ls.map(l => ({ ...l, tax_rule_id: rule }))]); setOpen(null) }} />}
+      {open === 'calc' && <Calculator cards={cards} start={{ cft: survey?.total_cft ?? f.data.total_cft ?? '', stair_floors: stairFloors, declared_value: (survey?.declared ?? 0) / 100 }} onClose={() => setOpen(null)} onUse={ls => { const keep = f.data.lines.filter((l: Line) => l.description.trim()); const rule = f.data.lines[0]?.tax_rule_id ?? firstRule; f.setData('lines', [...keep, ...ls.map(l => ({ ...l, tax_rule_id: rule }))]); setOpen(null) }} />}
       {open === 'delete' && <Confirm title="Delete this draft?" text="The number is not used again." action="Delete draft" onClose={() => setOpen(null)} onYes={() => router.delete(`/quotations/${q.id}`)} />}
       {open === 'accept' && <Confirm bad={false} title="Has the customer accepted?" text={`This books the move${q.move_date ? ` for ${date(q.move_date)}` : ''} and starts a job. Use it when the customer agreed by phone or in person.`} action="Yes, accepted" onClose={() => setOpen(null)} onYes={() => { setOpen(null); act('accept') }} />}
     </Page>
