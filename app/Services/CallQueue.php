@@ -30,6 +30,9 @@ class CallQueue
 
     private const TRIES = 3;
 
+    /** Counting stops here. The screen then says "99+", which is enough to know that there is plenty to do. */
+    private const MANY = 100;
+
     private const SPOKE_LAST = "(select c.result from calls c where c.lead_id = leads.id and c.outcome = 'connected' order by c.started_at desc, c.id desc limit 1)";
 
     private const TASK_TYPES = ['Follow up', 'Call'];
@@ -95,7 +98,7 @@ class CallQueue
 
     public static function counts(User $user): array
     {
-        return array_combine(self::KINDS, array_map(fn ($k) => self::of($k, $user)->reorder()->distinct()->count('leads.id'), self::KINDS));
+        return array_combine(self::KINDS, array_map(fn ($k) => DB::query()->fromSub(self::of($k, $user)->reorder()->select('leads.id')->distinct()->limit(self::MANY), 'q')->count(), self::KINDS));
     }
 
     /** The lead this person is calling now. */

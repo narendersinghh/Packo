@@ -24,29 +24,20 @@ class Profit
     public static function of(Builder $moves): array
     {
         $list = (clone $moves)->toBase()->get(['moves.id', 'moves.status', 'moves.quotation_id']);
-        $out = [];
-        // In parts, so a year of jobs never makes one very long query.
-        foreach ($list->chunk(1000) as $part) {
-            $out += self::part($part);
-        }
-
-        return $out;
-    }
-
-    private static function part($moves): array
-    {
-        $ids = $moves->pluck('id')->all();
+        // Asked as a question inside the question, so a year of jobs does not send thousands of numbers back and forth.
+        $ids = (clone $moves)->reorder()->select('moves.id');
+        $moves = $list;
         $quotes = $moves->pluck('id', 'quotation_id')->forget('');
         $by = fn ($query, string $sum) => $query->toBase()->selectRaw("move_id, {$sum} as amount")->groupBy('move_id')->pluck('amount', 'move_id');
 
         $invoiced = [];
-        $rows = Invoice::where('status', 'issued')->where(fn ($q) => $q->whereIn('move_id', $ids)->orWhere(fn ($q) => $q->whereNull('move_id')->whereIn('quotation_id', $quotes->keys())))
+        $rows = Invoice::where('status', 'issued')->where(fn ($q) => $q->whereIn('move_id', $ids)->orWhere(fn ($q) => $q->whereNull('move_id')->whereIn('quotation_id', (clone $ids)->select('moves.quotation_id')->whereNotNull('moves.quotation_id'))))
             ->toBase()->get(['move_id', 'quotation_id', 'type', 'taxable_paise']);
         foreach ($rows as $r) {
             $id = $r->move_id ?? $quotes[$r->quotation_id];
             $invoiced[$id] = ($invoiced[$id] ?? 0) + ($r->type === 'credit_note' ? -1 : 1) * (int) $r->taxable_paise;
         }
-        $quoted = DB::table('quotations')->whereIn('id', $quotes->keys())->pluck('taxable_paise', 'id');
+        $quoted = DB::table('quotations')->whereIn('id', (clone $ids)->select('moves.quotation_id')->whereNotNull('moves.quotation_id'))->pluck('taxable_paise', 'id');
         $expenses = $by(TripExpense::whereIn('move_id', $ids)->where('kind', '!=', 'vendor')->where('status', 'approved'), 'sum(amount_paise)');
         $waiting = $by(TripExpense::whereIn('move_id', $ids)->where('status', 'pending'), 'sum(amount_paise)');
         $labour = $by(JobWorker::whereIn('move_id', $ids), 'sum(round(days * day_rate_paise))');
