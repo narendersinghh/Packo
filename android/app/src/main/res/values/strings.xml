@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Packo Calls</string>
+    <string name="consent_title">What this app does</string>
+    <string name="agree">I have read this and I agree</string>
+    <string name="address">Address of Packo</string>
+    <string name="address_hint">crm.example.com</string>
+    <string name="code">Code</string>
+    <string name="pair">Pair this phone</string>
+    <string name="code_help">In Packo, open Next call, then Phone app, then Pair a phone.</string>
+    <string name="bad_address">Type the address as it is shown in Packo. It starts with https.</string>
+    <string name="permission_title">Allow the call history</string>
+    <string name="permission_text">The app needs to read the call history on this phone. Android asks you now. The app has no other access: no contacts, no messages, no microphone, no location.</string>
+    <string name="permission_button">Continue</string>
+    <string name="permission_settings">Open the settings of this app</string>
+    <string name="permission_denied">Android did not allow it. You can allow it in the settings of this app, under Permissions, Call logs.</string>
+    <string name="sim_title">Which SIM is for work?</string>
+    <string name="sim_text">Only calls on this SIM are looked at. The list comes from the calls of the last 60 days. If your work SIM is missing, make one call with it and come back.</string>
+    <string name="sim_none">There are no calls yet. Make one call with your work SIM and come back.</string>
+    <string name="sim_line">SIM %1$d: %2$d calls, last one %3$s with %4$s</string>
+    <string name="sim_other">Other calling app: %1$d calls, last one %2$s</string>
+    <string name="sim_refresh">Look again</string>
+    <string name="hidden">a hidden number</string>
+    <string name="home_on">Working</string>
+    <string name="home_paused">Paused</string>
+    <string name="home_who">%1$s, %2$s</string>
+    <string name="home_last">Last check: %1$s</string>
+    <string name="home_never">Not checked yet</string>
+    <string name="home_problem">Last try did not work: %1$s</string>
+    <string name="send_now">Check now</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="change_sim">Change work SIM</string>
+    <string name="unpair">Unpair this phone</string>
+    <string name="paused_text">Calls you make now are not sent, and they are not sent later either.</string>
+    <string name="unpair_ask">Unpair this phone? Calls that were already sent stay in Packo.</string>
+    <string name="unpair_failed">This phone is unpaired. Packo could not be reached, so also remove the phone in Packo.</string>
+    <string name="cancel">Cancel</string>
+    <string name="sent_title">What was sent</string>
+    <string name="sent_none">Nothing yet. Only calls with leads appear here.</string>
+    <string name="sent_outgoing">You called</string>
+    <string name="sent_incoming">They called</string>
+    <string name="sent_missed">Missed call</string>
+    <string name="battery_text">On some phones, saving battery stops apps in the background. If calls arrive late, allow this app to run in the background in the settings of this app.</string>
+    <string name="no_longer_paired">This phone was removed in Packo. Pair it again to go on.</string>
+    <string name="working">One moment…</string>
+    <string name="offline">No connection. Try again.</string>
+    <!-- Version 1. Never change these words: app/Support/CallConsent.php keeps the same text, and a test compares them. -->
+    <string name="consent_1">Packo Calls reads the call history of the work SIM you choose. It reads it on this phone.</string>
+    <string name="consent_2">It sends Packo only the calls with people who are saved as leads: the time, the length, and whether you made, took or missed the call. It never records the sound of a call.</string>
+    <string name="consent_3">Your other calls stay on this phone. To find out which numbers are leads, the app asks Packo in a coded form that Packo cannot read. Packo can see how many numbers were checked, but not which ones.</string>
+    <string name="consent_4">Your managers can see the calls with leads in the call report.</string>
+    <string name="consent_5">You can pause or unpair at any time. Only calls made after you agree are sent. Calls that were already sent stay in Packo.</string>
+</resources>
