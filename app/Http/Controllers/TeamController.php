@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Lead;
+use App\Models\Survey;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\Leads;
@@ -80,6 +81,7 @@ class TeamController extends Controller
         DB::transaction(function () use ($user, $to) {
             Lead::where('owner_id', $user->id)->whereNull('closed_at')->orderBy('id')->get()->each(fn ($lead, $i) => Leads::assign($lead, $to[$i % count($to)]));
             Task::where(['assignee_id' => $user->id, 'status' => 'pending'])->update(['assignee_id' => $to[0]]);
+            Survey::where(['surveyor_id' => $user->id, 'status' => 'scheduled'])->update(['surveyor_id' => $to[0]]);
             $user->update(['active' => false, 'in_rotation' => false, 'remember_token' => null]);
             DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
         });

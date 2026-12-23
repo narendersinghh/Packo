@@ -23,6 +23,7 @@ class Leads
                 'number' => Numbers::nextLead(),
                 'phone_key' => Lead::phoneKey($data['phone']),
                 'stage_id' => self::stage('initial')->id,
+                'lost_reason_id' => null,
                 'owner_id' => $data['owner_id'] ?? ($auto ? self::nextOwner()?->id : null),
                 'created_by' => auth()->id(),
             ]);
@@ -68,6 +69,7 @@ class Leads
         }
         DB::transaction(function () use ($lead, $stage, $lostReasonId) {
             $from = $lead->stage_id;
+            $same = $lead->loadMissing('stage')->stage?->kind === $stage->kind;
             $lead->update([
                 'stage_id' => $stage->id,
                 'lost_reason_id' => $stage->kind === 'lost' ? $lostReasonId : null,
@@ -75,9 +77,10 @@ class Leads
                     'booked', 'won' => $lead->booked_at ?? now(),
                     default => null,
                 },
-                'closed_at' => in_array($stage->kind, ['won', 'lost'], true) ? now() : null,
+                // Moving between two finished stages is not a new ending, so reports keep the date.
+                'closed_at' => in_array($stage->kind, ['won', 'lost'], true) ? (($same ? $lead->closed_at : null) ?? now()) : null,
             ]);
-            $lead->unsetRelation('stage');
+            $lead->unsetRelation('stage')->load('lostReason');
             LeadStageChange::create(['lead_id' => $lead->id, 'from_stage_id' => $from, 'to_stage_id' => $stage->id, 'user_id' => auth()->id()]);
             $lead->log('stage', 'Moved to '.$stage->name.($stage->kind === 'lost' ? ': '.$lead->lostReason?->name : ''));
         });

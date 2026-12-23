@@ -15,10 +15,13 @@ use Inertia\Response;
 
 class SurveyController extends Controller
 {
-    private function rules(): array
+    private function rules(?Survey $survey = null): array
     {
-        return ['mode' => ['required', Rule::in(['visit', 'video', 'photos'])], 'scheduled_at' => 'nullable|date',
-            'surveyor_id' => ['nullable', $this->own('users')->where('active', true)], 'notes' => 'nullable|string|max:5000'];
+        // Someone who left stays on the surveys they did, but cannot be given new ones.
+        $kept = $survey?->surveyor_id && request()->integer('surveyor_id') === $survey->surveyor_id;
+
+        return ['mode' => ['required', Rule::in(['visit', 'video', 'photos'])], 'scheduled_at' => 'nullable|date|'.self::MOMENT,
+            'surveyor_id' => ['nullable', $kept ? $this->own('users') : $this->own('users')->where('active', true)], 'notes' => 'nullable|string|max:5000'];
     }
 
     public function store(Request $request, Lead $lead): RedirectResponse
@@ -43,7 +46,7 @@ class SurveyController extends Controller
     public function update(Request $request, Survey $survey): RedirectResponse
     {
         $lead = $this->allow($survey->lead);
-        $data = $request->validate([...$this->rules(), 'status' => ['required', Rule::in(['scheduled', 'done', 'cancelled'])],
+        $data = $request->validate([...$this->rules($survey), 'status' => ['required', Rule::in(['scheduled', 'done', 'cancelled'])],
             'items' => 'array|max:400', 'items.*.room' => 'required|string|max:40', 'items.*.name' => 'required|string|max:80',
             'items.*.qty' => 'required|integer|between:1,999', 'items.*.cft' => 'required|numeric|between:0,9999', 'items.*.fragile' => 'boolean',
             'items.*.dismantle' => 'boolean', 'items.*.declared_value_paise' => 'integer|min:0|max:99999999999', 'items.*.remarks' => 'nullable|string|max:200']);

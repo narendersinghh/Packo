@@ -26,6 +26,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LeadController extends Controller
 {
+    /** 10 to 15 digits, however they are spaced. */
+    private const PHONE = 'regex:/^(?=(?:\D*\d){10,15}\D*$)[0-9+\-\s()]{10,20}$/';
+
     private const LIST = ['id', 'number', 'name', 'phone', 'stage_id', 'source_id', 'owner_id', 'rating', 'value_paise', 'tags', 'pickup_city', 'drop_city',
         'home_size', 'move_date', 'next_follow_up_at', 'do_not_call', 'created_at'];
 
@@ -60,6 +63,8 @@ class LeadController extends Controller
             })
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', $v))
             ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<', date('Y-m-d', strtotime($v.' +1 day'))));
+        // Won and lost leads need no follow-up, as on the dashboard.
+        $q->when($f['follow'] ?? null, fn ($q) => $q->whereNull('closed_at'));
         match ($f['follow'] ?? null) {
             'overdue' => $q->where('next_follow_up_at', '<', now()), 'today' => $q->whereBetween('next_follow_up_at', [today(), now()->endOfDay()]),
             'week' => $q->whereBetween('next_follow_up_at', [today(), now()->addDays(7)]), default => null,
@@ -93,20 +98,20 @@ class LeadController extends Controller
     private function rules(?Lead $lead = null): array
     {
         $rules = [
-            'name' => 'required|string|max:120', 'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{10,20}$/'],
+            'name' => 'required|string|max:120', 'phone' => ['required', 'string', 'max:20', self::PHONE],
             'alt_phone' => 'nullable|string|max:20', 'email' => 'nullable|email|max:255', 'company_name' => 'nullable|string|max:120',
             'source_id' => ['nullable', $this->own('sources')], 'rating' => 'integer|between:0,5', 'value_paise' => 'integer|min:0|max:99999999999',
             'tags' => 'array|max:15', 'tags.*' => 'string|max:30', 'do_not_call' => 'boolean',
             'move_type' => Rule::in(['home', 'office', 'vehicle', 'storage', 'other']), 'home_size' => 'nullable|string|max:30',
-            'move_date' => 'nullable|date', 'move_date_to' => 'nullable|date|after_or_equal:move_date', 'requirements' => 'nullable|string|max:5000',
-            'next_follow_up_at' => 'nullable|date', 'custom' => 'array',
+            'move_date' => 'nullable|date|'.self::DAY, 'move_date_to' => 'nullable|date|after_or_equal:move_date|'.self::DAY, 'requirements' => 'nullable|string|max:5000',
+            'next_follow_up_at' => 'nullable|date|'.self::MOMENT, 'custom' => 'array',
         ];
         foreach (['pickup', 'drop'] as $end) {
             $rules += [$end.'_address' => 'nullable|string|max:300', $end.'_city' => 'nullable|string|max:80', $end.'_state' => ['nullable', Rule::in(array_keys(India::STATES))],
                 $end.'_pincode' => 'nullable|digits:6', $end.'_floor' => 'nullable|integer|between:-5,120', $end.'_lift' => 'nullable|boolean', $end.'_truck_access' => 'nullable|boolean'];
         }
         if (! $lead) {
-            $rules += ['stage_id' => ['nullable', $this->own('stages')], 'lost_reason_id' => ['nullable', $this->own('lost_reasons')], 'owner_id' => ['nullable', $this->own('users')]];
+            $rules += ['stage_id' => ['nullable', $this->own('stages')], 'lost_reason_id' => ['nullable', $this->own('lost_reasons')], 'owner_id' => ['nullable', $this->own('users')->where('active', true)]];
         }
         foreach (CustomField::where('active', true)->get() as $field) {
             $rules['custom.'.$field->id] = [$field->required ? 'required' : 'nullable', ...match ($field->type) {
@@ -142,6 +147,10 @@ class LeadController extends Controller
     {
         $this->allow($lead);
         $data = $request->validate($this->rules($lead), $this->messages());
+        if (isset($data['custom'])) {
+            // Fields that are hidden now are not in the form, but their values must stay.
+            $data['custom'] = array_replace($lead->custom ?? [], $data['custom']);
+        }
         $lead->update([...$data, 'phone_key' => Lead::phoneKey($data['phone'])]);
         if ($changed = array_diff(array_keys($lead->getChanges()), ['updated_at', 'phone_key'])) {
             $lead->log('system', 'Updated '.str_replace('_', ' ', implode(', ', array_slice($changed, 0, 8))));
@@ -155,7 +164,7 @@ class LeadController extends Controller
     {
         $this->allow($lead);
         $lead->update($request->validate(['rating' => 'sometimes|integer|between:0,5', 'do_not_call' => 'sometimes|boolean',
-            'next_follow_up_at' => 'sometimes|nullable|date', 'tags' => 'sometimes|array|max:15', 'tags.*' => 'string|max:30']));
+            'next_follow_up_at' => 'sometimes|nullable|date|'.self::MOMENT, 'tags' => 'sometimes|array|max:15', 'tags.*' => 'string|max:30']));
 
         return back();
     }
@@ -183,15 +192,24 @@ class LeadController extends Controller
         ]);
     }
 
-    public function destroy(Lead $lead): RedirectResponse
+    /** Deletes the lead, its customer links and open tasks. Leads with jobs or money are kept. */
+    private function remove(Lead $lead): bool
     {
-        $this->allow($lead);
         if ($lead->moves()->exists() || $lead->invoices()->exists() || $lead->payments()->exists()) {
-            return back()->with('error', 'This lead has jobs, invoices or payments, so it cannot be deleted. Mark it as lost instead.');
+            return false;
         }
         $lead->quotations()->update(['token_hash' => null]);
         $lead->tasks()->where('status', 'pending')->update(['status' => 'cancelled']);
-        $lead->delete();
+
+        return (bool) $lead->delete();
+    }
+
+    public function destroy(Lead $lead): RedirectResponse
+    {
+        $this->allow($lead);
+        if (! $this->remove($lead)) {
+            return back()->with('error', 'This lead has jobs, invoices or payments, so it cannot be deleted. Mark it as lost instead.');
+        }
 
         return redirect('/leads')->with('success', "Lead {$lead->number} deleted.");
     }
@@ -228,7 +246,7 @@ class LeadController extends Controller
         $data = $request->validate([
             'direction' => ['required', Rule::in(['outgoing', 'incoming'])], 'outcome' => ['required', Rule::in(Call::OUTCOMES)],
             'result' => ['nullable', Rule::in(Call::RESULTS)], 'duration_sec' => 'integer|between:0,36000', 'notes' => 'nullable|string|max:2000',
-            'started_at' => 'nullable|date|before_or_equal:now', 'next_follow_up_at' => 'nullable|date|after:now',
+            'started_at' => 'nullable|date|before_or_equal:now|'.self::MOMENT, 'next_follow_up_at' => 'nullable|date|after:now|'.self::MOMENT,
         ]);
         $connected = $data['outcome'] === 'connected';
         DB::transaction(function () use ($lead, $data, $connected) {
@@ -292,7 +310,7 @@ class LeadController extends Controller
                     'stage' => Leads::moveTo($lead, $stage, $data['lost_reason_id'] ?? null),
                     'owner' => Leads::assign($lead, $data['owner_id'] ?? null),
                     'tag' => $lead->update(['tags' => array_values(array_unique([...($lead->tags ?? []), $data['tag']]))]),
-                    'delete' => $lead->moves()->exists() || $lead->invoices()->exists() || $lead->payments()->exists() ? $skipped++ : $lead->delete(),
+                    'delete' => $this->remove($lead) || $skipped++,
                 };
             }
         });
@@ -308,12 +326,13 @@ class LeadController extends Controller
         $result = ['added' => 0, 'duplicates' => 0, 'errors' => []];
 
         foreach ($data['rows'] as $i => $row) {
-            $row = array_map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v, $row);
+            // The export puts ' before cells that a spreadsheet would run as a formula.
+            $row = array_map(fn ($v) => is_string($v) ? (preg_replace("/^'(?=[=+\\-@])/", '', trim($v)) ?: null) : $v, $row);
             $row['move_date'] = self::sheetDate($row['move_date'] ?? null);
             $check = Validator::make($row, [
-                'name' => 'required|string|max:120', 'phone' => ['required', 'regex:/^[0-9+\-\s()]{10,20}$/'], 'email' => 'nullable|email|max:255',
+                'name' => 'required|string|max:120', 'phone' => ['required', self::PHONE], 'email' => 'nullable|email|max:255',
                 'pickup_city' => 'nullable|string|max:80', 'drop_city' => 'nullable|string|max:80', 'home_size' => 'nullable|string|max:30',
-                'move_date' => 'nullable|date', 'requirements' => 'nullable|string|max:5000', 'source' => 'nullable|string|max:60',
+                'move_date' => 'nullable|date|'.self::DAY, 'requirements' => 'nullable|string|max:5000', 'source' => 'nullable|string|max:60',
             ]);
             if ($check->fails()) {
                 $result['errors'][] = ['row' => $i, 'message' => $check->errors()->first()];
@@ -341,7 +360,7 @@ class LeadController extends Controller
     /** Sheets in India write the day first; PHP would read 05/01/2027 as 1 May. */
     private static function sheetDate(mixed $value): mixed
     {
-        if (is_string($value) && preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})$#', $value, $m)) {
+        if (is_string($value) && preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})(?:[\sT,]+\d{1,2}:\d{2}.*)?$#', $value, $m)) {
             $year = strlen($m[3]) === 2 ? 2000 + (int) $m[3] : (int) $m[3];
 
             return checkdate((int) $m[2], (int) $m[1], $year) ? sprintf('%04d-%02d-%02d', $year, $m[2], $m[1]) : 'not a date';

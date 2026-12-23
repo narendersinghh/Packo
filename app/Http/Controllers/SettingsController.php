@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -65,6 +66,10 @@ class SettingsController extends Controller
             'rates' => 'sometimes|array', 'rates.*' => 'required|numeric|between:0,9999999',
         ], ['*.regex' => 'Use up to 5 capital letters or digits.']);
         $company = app(Tenant::class)->company();
+        // Both are kept in one numbered list, so the same prefix would give two documents the same number.
+        if (($data['invoice_prefix'] ?? $company->setting('invoice_prefix')) === ($data['credit_note_prefix'] ?? $company->setting('credit_note_prefix'))) {
+            throw ValidationException::withMessages(['credit_note_prefix' => 'Invoices and credit notes need different prefixes.']);
+        }
         $company->update(['settings' => [...($company->settings ?? []), ...$data]]);
 
         return back()->with('success', 'Settings saved.');
@@ -82,7 +87,7 @@ class SettingsController extends Controller
             'fields' => ['label' => 'required|string|max:60', 'type' => ['required', Rule::in(CustomField::TYPES)], 'options' => 'nullable|required_if:type,dropdown|array|max:40', 'options.*' => 'string|max:60', 'required' => 'boolean', 'active' => 'boolean'],
             'items' => ['room' => 'required|string|max:40', 'name' => 'required|string|max:80', 'cft' => 'required|numeric|between:0,9999'],
             'taxes' => ['name' => 'required|string|max:100', 'sac' => 'nullable|digits_between:4,8', 'rate' => 'required|numeric|between:0,40', 'mode' => ['required', Rule::in(['forward', 'reverse', 'exempt'])], 'note' => 'nullable|string|max:300',
-                'effective_from' => 'required|date', 'effective_to' => 'nullable|date|after_or_equal:effective_from', 'confirmed' => 'boolean'],
+                'effective_from' => 'required|date|'.self::DAY, 'effective_to' => 'nullable|date|after_or_equal:effective_from|'.self::DAY, 'confirmed' => 'boolean'],
         });
         $record = $id ? $class::findOrFail($id) : new $class;
 
@@ -133,8 +138,7 @@ class SettingsController extends Controller
         abort_if($stage->is_initial || $this->onlyOfKind($stage), 409, 'This stage is needed. Choose another first, booked, won or lost stage before deleting it.');
         $to = $request->validate(['move_to' => ['nullable', $this->own('stages'), Rule::notIn([$stage->id])]])['move_to'] ?? null;
         DB::transaction(function () use ($stage, $to) {
-            $leads = Lead::withTrashed()->where('stage_id', $stage->id)->with('stage')->get();
-            if ($leads->isNotEmpty()) {
+            if (Lead::withTrashed()->where('stage_id', $stage->id)->exists()) {
                 abort_unless($to, 409, 'Choose where the leads in this stage should go.');
                 $target = Stage::findOrFail($to);
                 abort_if($target->kind !== $stage->kind, 409, 'Move the leads to a stage with the same meaning.');
