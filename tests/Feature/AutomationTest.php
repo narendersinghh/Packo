@@ -112,6 +112,28 @@ class AutomationTest extends TestCase
         $this->assertSame(['done', ['done', 'failed', 'done']], [$run->fresh()->status, $run->log()->pluck('result')->all()]);
     }
 
+    public function test_a_delivery_and_a_low_rating_start_work_and_the_feedback_link_stays_private(): void
+    {
+        $ask = $this->automation('delivered', [self::WAIT, $this->task('Rate us: {feedback_link}')], ['stops' => []]);
+        $this->automation('feedback', [$this->task('low')], ['stops' => [], 'settings' => ['rating' => 2], 'repeats' => true]);
+        $this->automation('lead_created', [['do' => 'email', 'subject' => 'Hi', 'body' => '{feedback_link}']]);
+        $lead = $this->lead();
+        $this->assertStringContainsString('no feedback link', AutomationRun::sole()->log()->value('detail'));
+        $this->post("/leads/{$lead->id}/quotations", $this->document());
+        $move = Billing::accept(Quotation::sole(), 'Asha', null);
+        $this->post("/jobs/{$move->id}/status", ['status' => 'delivered']);
+        $run = AutomationRun::where('automation_id', $ask->id)->sole();
+        $this->assertStringNotContainsString('/track/', $run->getRawOriginal('state'));
+        $this->travelTo($run->next_at->addMinute());
+        AutomationRunner::tick();
+        $link = substr(Task::where('title', 'like', 'Rate us: %')->sole()->title, 9);
+        $this->get($link)->assertOk();
+        $this->post("{$link}/feedback", ['rating' => 2, 'comment' => 'Late'])->assertRedirect();
+        $this->assertSame(1, Task::where('title', 'low')->count());
+        Automations::fire('feedback', $lead->fresh(), ['rating' => 4]);
+        $this->assertSame(1, Task::where('title', 'low')->count());
+    }
+
     public function test_every_trigger_fires_from_the_real_screens(): void
     {
         foreach (['quotation_sent', 'quotation_accepted', 'payment_received'] as $trigger) {

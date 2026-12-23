@@ -60,7 +60,7 @@ class AutomationController extends Controller
         $rules = [
             'name' => 'required|string|max:100', 'trigger' => ['required', Rule::in(array_keys(Automations::TRIGGERS))], 'active' => 'required|boolean', 'repeats' => 'required|boolean',
             'settings' => 'nullable|array', 'settings.stage_id' => ['nullable', $this->own('stages')], 'settings.status' => ['nullable', Rule::in(Move::STATUSES)], 'settings.days' => ['nullable', 'integer', 'between:1,365', Rule::requiredIf(in_array($request->input('trigger'), ['move_date', 'no_activity'], true))],
-            'settings.hours' => 'nullable|integer|between:0,720', 'stops' => 'present|array', 'stops.*' => Rule::in(['booked', 'lost', 'replied']),
+            'settings.rating' => 'nullable|integer|between:1,5', 'settings.hours' => 'nullable|integer|between:0,720', 'stops' => 'present|array', 'stops.*' => Rule::in(['booked', 'lost', 'replied']),
             'conditions' => 'present|array|max:10', 'conditions.*.field' => ['required', Rule::in(array_keys(self::CONDITIONS))], 'conditions.*.value' => 'required|max:100', 'steps' => 'required|array|min:1|max:20', 'steps.*.do' => ['required', Rule::in(['wait', 'task', 'tell', 'whatsapp', 'email', 'assign', 'stage', 'tag'])],
         ];
         foreach ((array) $request->input('conditions') as $i => $c) {
@@ -90,7 +90,7 @@ class AutomationController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['steps' => 'Add something to do after the wait.']);
         }
         $use = match ($data['trigger']) {
-            'stage_changed' => ['stage_id'], 'job_status' => ['status'], 'move_date', 'no_activity' => ['days'], 'follow_up_missed' => ['hours'], default => [],
+            'stage_changed' => ['stage_id'], 'job_status' => ['status'], 'feedback' => ['rating'], 'move_date', 'no_activity' => ['days'], 'follow_up_missed' => ['hours'], default => [],
         };
 
         return [...$data, 'steps' => array_values($data['steps']), 'conditions' => array_values($data['conditions']), 'stops' => array_values(array_unique($data['stops'])), 'settings' => array_filter(array_intersect_key($data['settings'] ?? [], array_flip($use)), filled(...))];

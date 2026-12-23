@@ -16,6 +16,7 @@ use App\Models\WaMessage;
 use App\Support\Tenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,9 @@ class AutomationRunner
     private const DEPTH = 3;
 
     private const PER_DAY = 10;
+
+    /** The customer's feedback link for the run that is at work. */
+    private static string $link = '';
 
     /** After hours or days of waiting, steps go on only at a decent time. */
     private const DAY = [9, 20];
@@ -52,6 +56,7 @@ class AutomationRunner
         return match ($a->trigger) {
             'stage_changed' => empty($a->settings['stage_id']) || (int) $a->settings['stage_id'] === (int) ($data['stage_id'] ?? 0),
             'job_status' => empty($a->settings['status']) || $a->settings['status'] === ($data['status'] ?? null),
+            'feedback' => empty($a->settings['rating']) || (int) ($data['rating'] ?? 5) <= (int) $a->settings['rating'],
             default => true,
         };
     }
@@ -67,7 +72,9 @@ class AutomationRunner
         try {
             $run = AutomationRun::create(['automation_id' => $a->id, 'lead_id' => $lead->id, 'run_key' => mb_substr($key, 0, 100), 'steps' => $a->steps, 'stops' => $a->stops, 'next_at' => now(),
                 // A stop such as "booked" means booked from now on, so remember how things are.
-                'state' => ['chain' => [...$chain, $a->id], 'booked' => (bool) $lead->booked_at, 'lost' => (bool) $lead->lost_reason_id]]);
+                'state' => ['chain' => [...$chain, $a->id], 'booked' => (bool) $lead->booked_at, 'lost' => (bool) $lead->lost_reason_id,
+                    // A private link opens without a password, so it is not kept in readable form.
+                    'link' => empty($data['link']) ? null : Crypt::encryptString($data['link'])]]);
         } catch (UniqueConstraintViolationException) {
             return null;
         }
@@ -106,6 +113,7 @@ class AutomationRunner
             return;
         }
         $run = AutomationRun::with('automation')->findOrFail($runId);
+        self::$link = empty($run->state['link']) ? '' : Crypt::decryptString($run->state['link']);
         Automations::within($run->state['chain'], function () use ($run) {
             while (true) {
                 $lead = Lead::find($run->lead_id);
@@ -215,6 +223,9 @@ class AutomationRunner
     /** @return array{result: string, detail: string} */
     private static function send(array $step, Lead $lead): array
     {
+        if (self::$link === '' && str_contains(json_encode($step), '{feedback_link}')) {
+            return ['result' => 'skipped', 'detail' => 'There is no feedback link. It exists only after a delivery, and not when the customer\'s link is switched off.'];
+        }
         if ($step['do'] === 'email') {
             $sent = Mailer::send($lead, self::fill($step['subject'], $lead), self::fill($step['body'], $lead));
 
@@ -277,7 +288,7 @@ class AutomationRunner
         return User::inCompany()->where('active', true)->find($id ?? 0) ?? User::inCompany()->where(['active' => true, 'role' => 'admin'])->orderBy('id')->first();
     }
 
-    public const WORDS = ['name' => 'Customer name', 'number' => 'Lead number', 'from' => 'Pickup city', 'to' => 'Drop city', 'move_date' => 'Moving date', 'owner' => 'Lead owner', 'company' => 'Your company', 'company_phone' => 'Your phone'];
+    public const WORDS = ['name' => 'Customer name', 'number' => 'Lead number', 'from' => 'Pickup city', 'to' => 'Drop city', 'move_date' => 'Moving date', 'owner' => 'Lead owner', 'company' => 'Your company', 'company_phone' => 'Your phone', 'feedback_link' => 'Link to rate the move, only after a delivery'];
 
     /** Put the lead's details in place of words such as {name}. */
     public static function fill(string $text, Lead $lead): string
@@ -286,7 +297,7 @@ class AutomationRunner
         $owner = $lead->owner_id ? User::inCompany()->whereKey($lead->owner_id)->value('name') : null;
 
         return strtr($text, ['{name}' => $lead->name, '{number}' => (string) $lead->number, '{from}' => $lead->pickup_city ?? 'your place', '{to}' => $lead->drop_city ?? 'your new place',
-            '{move_date}' => $lead->move_date?->format('j M Y') ?? 'your moving date', '{owner}' => $owner ?? $company->name, '{company}' => $company->name, '{company_phone}' => (string) $company->phone]);
+            '{move_date}' => $lead->move_date?->format('j M Y') ?? 'your moving date', '{owner}' => $owner ?? $company->name, '{company}' => $company->name, '{company_phone}' => (string) $company->phone, '{feedback_link}' => self::$link]);
     }
 
     /** Every minute: go on with runs whose waiting time is over, and look for things that nobody did. */

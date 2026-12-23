@@ -17,7 +17,7 @@ class Automations
     /** What can start an automation. "after" means the lead is normally booked by then. */
     public const TRIGGERS = [
         'lead_created' => 'A new lead arrives', 'stage_changed' => 'A lead moves to a stage', 'quotation_sent' => 'A quotation is sent', 'quotation_accepted' => 'A quotation is accepted',
-        'payment_received' => 'A payment is received', 'job_status' => 'A job changes its status', 'whatsapp_received' => 'The customer writes on WhatsApp',
+        'payment_received' => 'A payment is received', 'job_status' => 'A job changes its status', 'delivered' => 'The goods are delivered', 'feedback' => 'The customer rates the move', 'whatsapp_received' => 'The customer writes on WhatsApp',
         'follow_up_missed' => 'A follow-up is missed', 'move_date' => 'The moving date is some days away', 'no_activity' => 'Nothing happened on a lead for some days',
     ];
 
@@ -30,7 +30,7 @@ class Automations
     private static bool $quiet = false;
 
     /**
-     * @param  string  $trigger  such as lead_created, stage_changed, quotation_sent, quotation_accepted, payment_received, job_status, whatsapp_received
+     * @param  string  $trigger  such as lead_created, stage_changed, quotation_sent, quotation_accepted, payment_received, job_status, delivered, feedback, whatsapp_received
      * @param  array  $data  'key' names this one happening, so a repeated call starts nothing twice. stage_changed has 'stage_id', job_status has 'status'.
      */
     public static function fire(string $trigger, Lead $lead, array $data = []): void
@@ -108,6 +108,8 @@ class Automations
                 ['do' => 'task', 'title' => 'Confirm time, address and payment for the move', 'type' => 'Call', 'priority' => 'high', 'hours' => 3, 'user' => 'owner']]],
             ['key' => 'thanks', 'name' => 'After the delivery', 'about' => 'One day after delivery, the owner asks whether everything arrived well.', 'trigger' => 'job_status', 'settings' => ['status' => 'delivered'], 'stops' => [], 'steps' => [
                 ['do' => 'wait', 'amount' => 1, 'unit' => 'days'], ['do' => 'task', 'title' => 'Ask whether everything arrived well', 'type' => 'Call', 'priority' => 'medium', 'hours' => 6, 'user' => 'owner']]],
+            ['key' => 'rate', 'name' => 'Ask for feedback', 'about' => 'One day after delivery, the customer gets an email with a private link to rate the move.', 'trigger' => 'delivered', 'stops' => [], 'steps' => [
+                ['do' => 'wait', 'amount' => 1, 'unit' => 'days'], ['do' => 'email', 'subject' => 'How was your move with {company}?', 'body' => "Hello {name},\n\nWe hope you are settling in well. Please tell us how your move went. It takes less than a minute:\n{feedback_link}\n\n{company}"]]],
         ];
     }
 }
