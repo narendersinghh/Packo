@@ -2,20 +2,25 @@
 
 A CRM for packers and movers in India: leads, follow-ups, surveys, quotations, jobs, LR (bilty), GST invoices and payments.
 
-## What works today (Phase 1)
+## What it does
 
-- **Leads**: list and board, import and export, sharing out new leads in turn, saved filters, duplicate numbers, lead score, photos and files
-- **Follow-up**: tasks, calendar, tap to call with the result saved, WhatsApp shortcut
-- **Survey**: item list with volume (CFT), by room
-- **Quotations**: price calculator, PDF, private customer link with online acceptance, versions
-- **Jobs**: dates, vehicle and crew, packing list, LR
-- **Billing**: GST invoices, credit notes, advances, receipts, refunds, overdue list
-- **Reports**: calls and conversion by person, sources, lost reasons, money still to collect
-- **Design**: each company adds its name and logo, shown below the Packo logo, on the customer's quotation page and on PDFs. Packo's own logo, colours and fonts stay the same for everyone
-- **Control**: admin, manager and sales roles, two-step login
-- **Logs**: who did what and when, and every error anyone meets, sorted and ready to hand to the developer
+- **Leads**: list and board, import and export, sharing out new leads in turn, saved filters, duplicate numbers, score, photos and files
+- **Lead capture**: website form, Facebook and Instagram, Google Ads, IndiaMART, JustDial and Google Sheets
+- **Follow-up**: tasks, calendar (also on a phone calendar), next-call screen, call lists, and automations with waits and conditions
+- **WhatsApp**: shared inbox, templates, campaigns, reply times, through Meta's official service
+- **Survey and quotations**: item list with volume, rate cards, PDF, private customer link with online acceptance and payment, versions
+- **Jobs**: vehicles, crew and vendors with clash warnings, dispatch board, packing list, LR, loading slip, car and bike condition report, trip expenses, packing material, storage
+- **Delivery**: tracking page for the customer, phone page with PIN for the crew, signature and photos, transit risk, damage claims, feedback
+- **Billing**: GST invoices, credit notes, advances, receipts, refunds, Razorpay payment links, reminders, branches
+- **Reports**: leads, calls and conversion by person, ads, money, dues and GST, profit of each job
+- **AI, only when switched on**: WhatsApp agent that never gives a price, bot flows, assistant for staff, lead summary
+- **Call tracker**: an Android app that counts calls with leads ([docs/CALL_TRACKER.md](docs/CALL_TRACKER.md))
+- **Design**: each company adds its name and logo below the Packo logo. Packo's own logo, colours and fonts stay the same for everyone
+- **Control**: admin, manager and sales roles, two-step login, a log of who did what, and a log of errors for the developer
 
-[PLAN.md](PLAN.md) has the full plan and what comes next.
+WhatsApp, Razorpay, email, the lead sources and AI each need the company's own account. An admin adds the keys under Connections. These links are tested with pretend answers only, so try each one with a real account before relying on it.
+
+[PLAN.md](PLAN.md) has the reasons behind these choices. [docs/EXTENDING.md](docs/EXTENDING.md) explains how to add a feature.
 
 ## Built with
 

@@ -28,6 +28,7 @@ function Show({ invoice: i, lead, taxRules, unallocated }: { invoice: any; lead:
       <a className="btn" href={`/invoices/${i.id}/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a>
       {locked && !credit && i.balance_paise > 0 && <a className="btn" href={waLink(i.customer_phone ?? lead.phone, `Hello ${i.customer_name}, the balance on invoice ${i.number} from ${company.name} is ${money(i.balance_paise)}${i.due_date ? `, due on ${date(i.due_date)}` : ''}.`)} target="_blank" rel="noopener">Remind on WhatsApp</a>}
       {locked && !credit && user.manage && <button className="btn" onClick={() => router.post(`/invoices/${i.id}/credit`)}>Credit note</button>}
+      {locked && !credit && i.balance_paise > 0 && unallocated > 0 && <button className="btn" onClick={() => router.post(`/invoices/${i.id}/advance`, {}, { preserveScroll: true, onError: e => setError(Object.values(e)[0]) })}>Use advance of {money(Math.min(unallocated, i.balance_paise))}</button>}
       {locked && !credit && i.balance_paise > 0 && <button className="btn-primary" onClick={() => setOpen('pay')}>Record payment</button>}
       {!locked && <><button className="btn-icon" aria-label="Delete draft" onClick={() => setOpen('delete')}><Trash2 size={18} /></button><button className="btn" disabled={f.processing} onClick={() => f.put(`/invoices/${i.id}`, { preserveScroll: true })}>Save draft</button><button className="btn-primary" disabled={f.processing} onClick={() => setOpen('issue')}>Issue</button></>}</>}>
       <Head title={i.number ?? `${name} draft`} />

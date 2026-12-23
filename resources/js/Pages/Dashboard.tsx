@@ -35,7 +35,7 @@ export default function Dashboard(p: any) {
         {stat('Booked', String(s.booked), '/reports')}
         {stat('Open value', compact(s.open_value), '/leads?view=board')}
         {stat('Money received', compact(s.collected), '/payments')}
-        {stat('Still to collect', compact(s.due), '/invoices?status=overdue')}
+        {stat('Still to collect', compact(s.due), '/money-reports')}
         {stat('Late follow-ups', String(s.overdue_follow), '/leads?follow=overdue&sort=follow_up', s.overdue_follow ? 'text-bad' : '')}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

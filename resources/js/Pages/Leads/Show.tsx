@@ -1,7 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react'
 import { FileUp, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { compact, cx, date, inputTime, minutes, MODES, money, plain, shortDate, telLink, useShared, waLink, when, type Lead } from '../../lib'
+import { compact, cx, date, inputTime, minutes, MODES, money, plain, shade, shortDate, telLink, useShared, waLink, when, type Lead } from '../../lib'
 import { CallForm, Due, LostReason, PaymentForm, TaskForm, userName } from '../../parts/forms'
 import LeadForm from '../../parts/LeadForm'
 import { PAY_TONE, QUOTE_TONE } from '../../parts/tones'
@@ -41,7 +41,7 @@ export default function Show(p: any) {
         {user.manage && <button className="btn-icon" aria-label="Delete lead" title="Delete lead" onClick={() => setOpen('delete')}><Trash2 size={18} /></button>}</>}>
       <Head title={lead.name} />
       <div className="mb-4 flex gap-1 overflow-x-auto pb-1" role="group" aria-label="Stage">
-        {lookups.stages.map(s => <button key={s.id} aria-pressed={s.id === stage.id} onClick={() => s.id !== stage.id && move(s.id)} className={cx('min-h-10 flex-1 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap', s.id === stage.id ? 'text-white' : 'border-line bg-surface hover:bg-soft')} style={s.id === stage.id ? { background: `color-mix(in srgb, ${s.color} 82%, black)`, borderColor: s.color } : undefined}>{s.name}</button>)}
+        {lookups.stages.map(s => <button key={s.id} aria-pressed={s.id === stage.id} onClick={() => s.id !== stage.id && move(s.id)} className={cx('min-h-10 flex-1 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap', s.id === stage.id ? 'text-white' : 'border-line bg-surface hover:bg-soft')} style={s.id === stage.id ? { background: `color-mix(in srgb, ${s.color} ${shade(s.color)}%, black)`, borderColor: s.color } : undefined}>{s.name}</button>)}
       </div>
       {stage.kind === 'lost' && lead.lost_reason && <Note tone="bad" className="mb-4">Lost: {lead.lost_reason.name}</Note>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">

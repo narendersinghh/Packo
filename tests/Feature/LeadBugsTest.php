@@ -156,6 +156,19 @@ class LeadBugsTest extends TestCase
         $this->put("/surveys/{$planned->id}", $form)->assertSessionHasErrors('surveyor_id');
     }
 
+    public function test_the_surveyor_can_fill_in_a_survey_of_a_colleagues_lead(): void
+    {
+        $lead = $this->lead(['owner_id' => $this->admin->id, 'value_paise' => 777700]);
+        $visitor = $this->user('sales', 'visitor@first.test');
+        $survey = Survey::create(['lead_id' => $lead->id, 'surveyor_id' => $visitor->id]);
+        $this->on($visitor)->get("/surveys/{$survey->id}")->assertOk()->assertSee($lead->name)->assertDontSee('777700');
+        $this->put("/surveys/{$survey->id}", ['surveyor_id' => $visitor->id, 'mode' => 'visit', 'status' => 'done', 'items' => [['room' => 'Hall', 'name' => 'Sofa', 'qty' => 1, 'cft' => 40]]])->assertSessionHasNoErrors();
+        $this->assertSame('done', $survey->fresh()->status);
+        $this->delete("/surveys/{$survey->id}")->assertForbidden();
+        $this->get("/leads/{$lead->id}")->assertForbidden();
+        $this->on($this->user('sales', 'other3@first.test'))->get("/surveys/{$survey->id}")->assertForbidden();
+    }
+
     public function test_one_bad_picture_does_not_leave_half_the_files_behind(): void
     {
         Storage::fake('local');

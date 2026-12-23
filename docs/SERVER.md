@@ -70,9 +70,10 @@ Every line should start with `ok`.
 | Go back to the version before | `packo-deploy --back` |
 | See errors | In Packo, open Logs, then Errors. If Packo itself does not open: `journalctl -u packo-web -n 100` |
 | Bring back a backup | `packo-restore --replace` |
+| See background work | `journalctl -u packo-worker -n 100` |
 | Change email or other settings | edit `/srv/packo/shared/.env`, then `packo-deploy` |
 
-Going back does not undo database changes. If a release changed tables and went wrong, use a backup.
+Going back does not undo database changes. Before every update Packo saves a copy of the database in `/var/lib/packo-backup/before-deploy-...sql.gz` and keeps the newest three.
 
 ## How it is protected
 
@@ -85,6 +86,7 @@ Going back does not undo database changes. If a release changed tables and went 
 
 ## What needs you
 
+- **Connections**: sign in as an admin and open Connections. Each service there lists what to copy from where. Try each one with your own number or a small amount first.
 - **Ubuntu, MySQL and Redis** update themselves, and the server restarts at 4:30 am when an update needs it.
 - **FrankenPHP (PHP and the web server) does not.** About once a month, look at its [releases](https://github.com/php/frankenphp/releases). To update, change `FRANKENPHP_VERSION` and `FRANKENPHP_SHA` in `deploy/setup.sh`, let the checks on GitHub pass, then run the setup and `packo-deploy` again.
 - **Laravel and other packages**: GitHub opens update suggestions every week. Merge them when the checks are green, then run `packo-deploy`.

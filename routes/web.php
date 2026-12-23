@@ -103,6 +103,7 @@ Route::middleware('auth')->group(function () {
             Route::put('invoices/{invoice}', 'update');
             Route::delete('invoices/{invoice}', 'destroy');
             Route::post('invoices/{invoice}/issue', 'issue');
+            Route::post('invoices/{invoice}/advance', 'useAdvance');
             Route::post('invoices/{invoice}/credit', 'credit')->middleware('can:manage');
             Route::get('invoices/{invoice}/pdf', 'pdf');
             Route::get('payments', 'payments');

@@ -1,7 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
-import { Minus, Plus, Trash2 } from 'lucide-react'
+import { Minus, Phone, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { inputTime, useShared } from '../lib'
+import { inputTime, telLink, useShared } from '../lib'
 import { Area, Card, Confirm, Empty, Field, Input, Money, Page, Select } from '../ui'
 
 interface Item { room: string; name: string; qty: number; cft: number; fragile: boolean; dismantle: boolean; declared_value_paise: number; remarks: string | null }
@@ -25,9 +25,9 @@ export default function Survey({ survey, library }: { survey: any; library: { id
   const shown = library.filter(l => (find ? l.name.toLowerCase().includes(find.toLowerCase()) : l.room === room))
   const save = (status?: string) => { f.transform(d => ({ ...d, status: status ?? d.status, scheduled_at: d.scheduled_at || null, surveyor_id: d.surveyor_id || null })); f.put(`/surveys/${survey.id}`, { preserveScroll: true, preserveState: true, onSuccess: () => { if (status) f.setData('status', status) } }) }
   return (
-    <Page back={{ href: `/leads/${survey.lead.id}?tab=quotes`, label: survey.lead.name }} title="Survey" note={`${items.reduce((a, i) => a + i.qty, 0)} items, ${+cft.toFixed(2)} CFT`} actions={<>
+    <Page back={survey.lead.open ? { href: `/leads/${survey.lead.id}?tab=quotes`, label: survey.lead.name } : { href: '/calendar', label: 'Calendar' }} title="Survey" note={`${items.reduce((a, i) => a + i.qty, 0)} items, ${+cft.toFixed(2)} CFT. ${survey.lead.name}${survey.lead.from ? `, ${survey.lead.from}` : ''}`} actions={<>
       <button className="btn-icon" aria-label="Delete survey" onClick={() => setDel(true)}><Trash2 size={18} /></button>
-      {survey.status === 'done' && <Link className="btn" href={`/leads/${survey.lead.id}/quotations/new`}>Make quotation</Link>}
+      {survey.lead.phone && <a className="btn" href={telLink(survey.lead.phone)}><Phone size={16} aria-hidden /> Call</a>}{survey.lead.open && survey.status === 'done' && <Link className="btn" href={`/leads/${survey.lead.id}/quotations/new`}>Make quotation</Link>}
       {f.data.status !== 'done' && <button className="btn" disabled={f.processing} onClick={() => save()}>Save</button>}<button className="btn-primary" disabled={f.processing} onClick={() => save('done')}>{f.data.status === 'done' ? 'Save survey' : 'Save as done'}</button></>}>
       <Head title="Survey" />
       {f.hasErrors && <p role="alert" className="mb-3 rounded-lg bg-bad-soft px-3 py-2 text-bad">{Object.values(f.errors)[0] as string}</p>}

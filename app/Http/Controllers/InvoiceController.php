@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Services\Billing;
 use App\Services\Pdf;
 use App\Support\Seller;
+use App\Support\India;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -157,6 +158,13 @@ class InvoiceController extends Controller
         Billing::issue($invoice);
 
         return back()->with('success', 'Issued.');
+    }
+
+    public function useAdvance(Invoice $invoice): RedirectResponse
+    {
+        $this->allow($invoice->lead);
+
+        return back()->with('success', India::money(Billing::useAdvance($invoice)).' of the advance is now used on this invoice.');
     }
 
     public function credit(Invoice $invoice): RedirectResponse

@@ -57,6 +57,23 @@ class MoneyBugsTest extends TestCase
         return preg_replace('/\s+/', ' ', strip_tags(view('pdf.invoice', ['doc' => $invoice->fresh(), 'company' => $this->admin->company, 'logo' => null])->render()));
     }
 
+    public function test_an_advance_that_came_after_the_invoice_can_be_used_on_it(): void
+    {
+        $lead = $this->lead(['owner_id' => $this->sales->id]);
+        $invoice = $this->issued($lead);
+        $total = $invoice->total_paise;
+        $this->pay($lead, 5000)->assertSessionHasNoErrors();
+        $this->assertSame($total, $invoice->fresh()->balance_paise);
+        $this->on($this->user('sales', 'third@first.test'))->post("/invoices/{$invoice->id}/advance")->assertForbidden();
+        $this->on($this->sales)->post("/invoices/{$invoice->id}/advance")->assertSessionHasNoErrors();
+        $this->assertSame([$total - 5000, 0], [$invoice->fresh()->balance_paise, Billing::unallocated($lead->id)]);
+        $this->post("/invoices/{$invoice->id}/advance")->assertSessionHasErrors('status');
+        // More than is needed: the rest stays an advance.
+        $this->pay($lead, $total);
+        $this->post("/invoices/{$invoice->id}/advance")->assertSessionHasNoErrors();
+        $this->assertSame([0, 5000], [$invoice->fresh()->balance_paise, Billing::unallocated($lead->id)]);
+    }
+
     public function test_the_invoice_pdf_never_counts_credit_or_a_draft_as_money_received(): void
     {
         $lead = $this->lead();

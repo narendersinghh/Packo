@@ -154,12 +154,31 @@ class Billing
         return $paid - $refunded - $used;
     }
 
+    /** For money that came in as an advance after the invoice was issued. Returns how much was used. */
+    public static function useAdvance(Invoice $invoice): int
+    {
+        return DB::transaction(function () use ($invoice) {
+            Lead::lockForUpdate()->findOrFail($invoice->lead_id);
+            $invoice = Invoice::where(['type' => 'invoice', 'status' => 'issued'])->lockForUpdate()->findOrFail($invoice->id);
+            $before = $invoice->balance_paise;
+            self::useAdvances($invoice);
+            $used = $before - $invoice->balance_paise;
+            if ($used <= 0) {
+                self::fail('status', 'There is no advance left to use on this invoice.');
+            }
+            $invoice->lead->log('payment', India::money($used)." of the advance used on {$invoice->number}");
+            CheckPayLinks::dispatch($invoice->lead_id);
+
+            return $used;
+        });
+    }
+
     private static function useAdvances(Invoice $invoice): void
     {
         $free = self::unallocated($invoice->lead_id);
         $payments = Payment::where('lead_id', $invoice->lead_id)->whereNull('voided_at')->where('kind', 'receipt')
             ->withSum('allocations', 'amount_paise')->orderBy('received_on')->orderBy('id')->get();
-        $need = $invoice->total_paise;
+        $need = $invoice->balance_paise;
         foreach ($payments as $payment) {
             $amount = min($need, $free, $payment->amount_paise - (int) $payment->allocations_sum_amount_paise);
             if ($amount > 0) {

@@ -1,6 +1,6 @@
 # Packo: plan for a packers and movers CRM
 
-Status, 24 December 2026: Phase 1 is built and tested. It has not run on a real VPS yet. See [README.md](README.md) and [docs/SERVER.md](docs/SERVER.md).
+Status, 24 December 2026: all five phases are built and tested. Still to prove: a real VPS, a real phone for the call tracker, and real accounts for WhatsApp, Razorpay, email, the lead sources and AI, which are tested with pretend answers only. See [README.md](README.md) and [docs/SERVER.md](docs/SERVER.md).
 
 ## 1. Decision
 
@@ -16,9 +16,9 @@ Packo runs on a VPS. Security and speed come first. One Laravel application hold
 | Database | MySQL 8 | Reliable for billing and job data |
 | Cache | Redis | Keeps repeated work out of the database |
 | Sessions | MySQL | Lets people see their devices and lets admins sign staff out at once |
-| Background jobs (Phase 2) | Laravel queue on Redis | WhatsApp and lead capture need them; Phase 1 does not |
-| Live WhatsApp inbox (Phase 2) | Laravel Reverb | Instant messages |
-| Call tracker (Phase 2) | Small Kotlin Android app | Only a native app can read call history |
+| Background jobs | Laravel queue in MySQL, one worker, and a timer every minute | Work is saved together with the change that caused it, so none is lost |
+| WhatsApp inbox | Short checks every few seconds while the page is open | Feels live, without another server program to run and protect |
+| Call tracker | Small Kotlin Android app | Only a native app can read call history |
 
 Two screen technologies are the limit. Each extra one adds download size, upkeep and more code to keep secure.
 
@@ -38,7 +38,7 @@ Two screen technologies are the limit. Each extra one adds download size, upkeep
 
 - Database indexes for every list and filter; pages load only the columns they show
 - Each screen's code loads only when it is opened
-- Slow work will run in the background, once Phase 2 adds any
+- Slow work, such as sending messages, runs in the background
 - Target: normal pages answered by the server in under 200 ms, checked with 10,000 leads
 
 ### Hosting
@@ -142,7 +142,7 @@ Source: R = GitHub repo, A = Autoli, N = new for movers.
 
 ## 6. Build phases
 
-Each phase ends with something usable, with automated tests.
+All five are built. Each has automated tests.
 
 1. **Core CRM and paperwork:** login, roles, leads, tasks, calendar, survey and item list, quotation with PDF and accept link, booking advance, job record, LR, packing list, GST invoice, money receipt, payments, tap to call with typed results, call and conversion report, dashboard, import.
 2. **WhatsApp and lead capture:** inbox, templates, campaigns, opt-out, website form, Meta, Google Ads, IndiaMART, JustDial, basic automations, Android call tracker app.

@@ -33,19 +33,26 @@ class SurveyController extends Controller
         return redirect("/surveys/{$survey->id}");
     }
 
+    /** The person who visits the home may fill in the survey, also when the lead belongs to a colleague. */
+    private function visit(Survey $survey): Lead
+    {
+        return $survey->lead && $survey->surveyor_id === auth()->id() ? $survey->lead : $this->allow($survey->lead);
+    }
+
     public function show(Survey $survey): Response
     {
-        $this->allow($survey->lead);
+        $lead = $this->visit($survey);
+        $user = auth()->user();
 
         return Inertia::render('Survey', [
-            'survey' => $survey->load(['items', 'lead']),
+            'survey' => $survey->load('items')->withoutRelations()->toArray() + ['items' => $survey->items, 'lead' => $lead->only('id', 'name', 'phone') + ['from' => $lead->address('pickup'), 'open' => $user->seesAll() || $lead->owner_id === $user->id]],
             'library' => LibraryItem::orderBy('room')->orderBy('name')->get(['id', 'room', 'name', 'cft']),
         ]);
     }
 
     public function update(Request $request, Survey $survey): RedirectResponse
     {
-        $lead = $this->allow($survey->lead);
+        $lead = $this->visit($survey);
         $data = $request->validate([...$this->rules($survey), 'status' => ['required', Rule::in(['scheduled', 'done', 'cancelled'])],
             'items' => 'array|max:400', 'items.*.room' => 'required|string|max:40', 'items.*.name' => 'required|string|max:80',
             'items.*.qty' => 'required|integer|between:1,999', 'items.*.cft' => 'required|numeric|between:0,9999', 'items.*.fragile' => 'boolean',

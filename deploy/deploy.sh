@@ -59,6 +59,11 @@ as_app php artisan package:discover -q
 as_app php artisan route:cache -q
 as_app php artisan view:cache -q
 changed='The old code still runs, but some tables may have changed already. Fix the problem and deploy again.'
+# A copy from just before the tables change. The newest three stay on the server, readable only for root.
+if [ -n "$(mysql -N -e "SHOW TABLES FROM packo LIKE 'migrations'")" ]; then
+  (umask 077; mysqldump --single-transaction --routines --no-tablespaces packo | gzip > "/var/lib/packo-backup/before-deploy-$(date +%Y%m%d-%H%M%S).sql.gz")
+  find /var/lib/packo-backup -name 'before-deploy-*.sql.gz' | sort | head -n -3 | xargs -r rm -f
+fi
 # Tables are changed with an account the running app does not have.
 DB_USERNAME=packo_migrate DB_PASSWORD="$MIGRATE_PASSWORD" runuser -u packo -- php artisan migrate --force
 # The app may read and write rows, but only add to the audit log.

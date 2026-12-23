@@ -103,3 +103,13 @@ export interface Theme extends Look { logo: string | null }
 
 /** Laravel's protection token, for requests that do not go through Inertia. */
 export const xsrf = () => decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+
+/** How much of a stage colour can stay so that white letters on it are easy to read. Yellow needs far more black than blue. */
+export const shade = (hex: string) => {
+  const light = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+  for (let keep = 82; keep > 20; keep -= 4) {
+    const [r, g, b] = light.map(c => { const x = c * keep / 100; return x <= 0.04 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
+    if (1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.6) return keep
+  }
+  return 20
+}
