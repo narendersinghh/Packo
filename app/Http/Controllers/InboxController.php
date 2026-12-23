@@ -241,8 +241,8 @@ class InboxController extends Controller
 
     public function mode(Request $request, WaChat $chat): RedirectResponse
     {
-        $mode = $request->validate(['mode' => ['required', Rule::in(['person', 'ai'])]])['mode'];
         $this->mine($chat);
+        $mode = $request->validate(['mode' => ['required', Rule::in(['person', 'ai'])]])['mode'];
         if ($mode === 'person') {
             // Also ends the bot's questions and drops an answer that waits for approval.
             Handover::release($chat, 'person');
