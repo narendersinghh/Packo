@@ -12,7 +12,7 @@ root=/srv/packo
 cd "$root"
 
 healthy() { for _ in $(seq 20); do curl -fsk -o /dev/null --max-time 5 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/up" && return 0; sleep 1; done; return 1; }
-switch() { ln -sfn "$1" current.new; mv -T current.new current; systemctl restart packo-web || true; }
+switch() { ln -sfn "$1" current.new; mv -T current.new current; systemctl restart packo-web packo-worker || true; }
 
 if [ "${1:-}" = --back ]; then
   now=$(readlink -f current)

@@ -12,6 +12,10 @@ Route::middleware('throttle:public')->prefix('q/{token}')->where(['token' => '[A
     Route::post('reject', [C\PublicQuotationController::class, 'reject']);
 });
 
+foreach (glob(__DIR__.'/open/*.php') as $file) {
+    require $file;
+}
+
 Route::middleware('auth')->group(function () {
     Route::get('security', [C\SecurityController::class, 'show']);
     Route::delete('security/sessions', [C\SecurityController::class, 'endSessions'])->middleware('password.confirm');
@@ -136,5 +140,9 @@ Route::middleware('auth')->group(function () {
             Route::post('errors/{error}', 'solve')->whereNumber('error');
         });
         Route::redirect('audit', '/logs');
+
+        foreach (glob(__DIR__.'/staff/*.php') as $file) {
+            require $file;
+        }
     });
 });

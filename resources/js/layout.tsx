@@ -2,17 +2,24 @@ import { Link, router, usePage } from '@inertiajs/react'
 import { BarChart3, CalendarDays, CheckSquare, ClipboardList, Copy, FileText, History, House, LogOut, Menu, Moon, Palette, Plus, Search, Settings, ShieldCheck, Sun, Truck, Users, UsersRound, Wallet, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, useShared, type Lead } from './lib'
+import { extraNav } from './nav'
 import Guard from './parts/Guard'
 import LeadForm from './parts/LeadForm'
 import { CompanyTag, PackoLogo } from './parts/Logo'
 import { Modal, Note } from './ui'
 
-const NAV: { group: string; items: [string, string, typeof House, ('admin' | undefined)?][] }[] = [
+const NAV: { group: string; items: [string, string, typeof House, ('admin' | 'manage' | undefined)?][] }[] = [
   { group: 'Work', items: [['/', 'Dashboard', House], ['/leads', 'Leads', Users], ['/tasks', 'Tasks', CheckSquare], ['/calendar', 'Calendar', CalendarDays]] },
   { group: 'Moving', items: [['/quotations', 'Quotations', ClipboardList], ['/jobs', 'Jobs', Truck]] },
   { group: 'Money', items: [['/invoices', 'Invoices', FileText], ['/payments', 'Payments', Wallet]] },
   { group: 'Manage', items: [['/reports', 'Reports', BarChart3], ['/team', 'Team', UsersRound, 'admin'], ['/design', 'Design', Palette, 'admin'], ['/settings', 'Settings', Settings, 'admin'], ['/logs', 'Logs', History, 'admin']] },
 ]
+
+for (const x of extraNav) {
+  const items = NAV.find(g => g.group === x.group)!.items
+  const at = items.findIndex(i => i[0] === x.after)
+  items.splice(at < 0 ? items.length : at + 1, 0, [x.href, x.label, x.icon, x.only])
+}
 
 function Progress() {
   const [on, setOn] = useState(false)
@@ -104,7 +111,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <nav aria-label="Main" className="flex-1 px-2.5">
           {NAV.map(g => (
             <div key={g.group} className="mb-3"><p className="px-2.5 pb-1 text-sm text-muted">{g.group}</p>
-              {g.items.filter(i => !i[3] || user.admin).map(([href, label, Icon]) => (
+              {g.items.filter(i => !i[3] || user[i[3]]).map(([href, label, Icon]) => (
                 <Link key={href} href={href} prefetch="hover" cacheFor={5000} aria-current={active(href) ? 'page' : undefined}
                   className={cx('flex min-h-10 items-center gap-3 rounded-lg px-2.5 font-medium', active(href) ? 'bg-accent-soft text-brand-text' : 'hover:bg-soft')}>
                   <Icon size={18} aria-hidden /> {label}

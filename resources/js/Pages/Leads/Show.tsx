@@ -5,13 +5,16 @@ import { compact, cx, date, inputTime, minutes, MODES, money, plain, shortDate, 
 import { CallForm, Due, LostReason, PaymentForm, TaskForm, userName } from '../../parts/forms'
 import LeadForm from '../../parts/LeadForm'
 import { PAY_TONE, QUOTE_TONE } from '../../parts/tones'
+import { leadSlots, Panels } from '../../slots'
 import { Area, Badge, Card, Check, Confirm, Empty, Input, Note, Page, Select, Stars, Tabs } from '../../ui'
 
+const TABS = ['activity', 'details', 'quotes', 'billing', 'tasks', 'files']
+const extraTabs = [...new Map(leadSlots.filter(x => x.tab && !TABS.includes(x.tab[0])).map(x => x.tab!))]
 
 export default function Show(p: any) {
   const lead: Lead = p.lead
   const { lookups, user } = useShared()
-  const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t && ['activity', 'details', 'quotes', 'billing', 'tasks', 'files'].includes(t) ? t : 'activity' })
+  const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return t && [...TABS, ...extraTabs.map(x => x[0])].includes(t) ? t : 'activity' })
   const [open, setOpen] = useState<'edit' | 'call' | 'task' | 'pay' | 'delete' | null>(null)
   const [task, setTask] = useState<any>(null)
   const [lost, setLost] = useState<number | null>(null)
@@ -43,7 +46,7 @@ export default function Show(p: any) {
       {stage.kind === 'lost' && lead.lost_reason && <Note tone="bad" className="mb-4">Lost: {lead.lost_reason.name}</Note>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
-          <Tabs label="Sections" value={tab} onChange={setTab} items={[['activity', 'Activity'], ['details', 'Details'], ['quotes', `Survey and quotes ${p.quotations.length || ''}`], ['billing', 'Job and billing'], ['tasks', `Tasks ${p.tasks.filter((t: any) => t.status === 'pending').length || ''}`], ['files', `Files ${p.files.length || ''}`]]} />
+          <Tabs label="Sections" value={tab} onChange={setTab} items={[['activity', 'Activity'], ['details', 'Details'], ['quotes', `Survey and quotes ${p.quotations.length || ''}`], ['billing', 'Job and billing'], ['tasks', `Tasks ${p.tasks.filter((t: any) => t.status === 'pending').length || ''}`], ['files', `Files ${p.files.length || ''}`], ...extraTabs.filter(([k]) => leadSlots.some(x => x.tab?.[0] === k && p.extras[x.name] != null)) as [string, string][]]} />
           {tab === 'activity' && <>
             <Card><form onSubmit={e => { e.preventDefault(); if (note.trim()) router.post(`/leads/${lead.id}/note`, { body: note }, { ...opt, onSuccess: () => setNote('') }) }}><Area aria-label="Note" placeholder="Write a note" rows={2} value={note} onChange={e => setNote(e.target.value)} className="mt-0!" /><div className="mt-2 flex justify-end"><button className="btn-primary" disabled={!note.trim()}>Add note</button></div></form></Card>
             <Card title="Timeline" actions={<Select aria-label="Show" className="mt-0! w-auto!" value={kind} onChange={e => setKind(e.target.value)}><option value="">Everything</option>{[...new Set<string>(p.activities.map((a: any) => a.type))].map(t => <option key={t} value={t}>{plain(t)}</option>)}</Select>} flush>
@@ -77,6 +80,7 @@ export default function Show(p: any) {
           {tab === 'files' && <Card title="Photos and documents" actions={<label className="btn cursor-pointer"><FileUp size={16} aria-hidden /> Add files<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={e => { if (e.target.files?.length) router.post(`/leads/${lead.id}/files`, { files: [...e.target.files] }, { ...opt, forceFormData: true, onError: er => alert(Object.values(er)[0]) }); e.target.value = '' }} /></label>}>
             {p.files.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">{p.files.map((f: any) => <li key={f.id} className="rounded-lg border border-line p-1.5"><a href={`/files/${f.id}`} target="_blank" rel="noopener" className="block">{f.mime.startsWith('image/') ? <img src={`/files/${f.id}`} alt={f.name} loading="lazy" className="aspect-square w-full rounded-md object-cover" /> : <span className="grid aspect-square place-items-center rounded-md bg-soft font-semibold">PDF</span>}<span className="mt-1 block truncate text-sm">{f.name}</span></a><button className="text-sm text-bad" onClick={() => confirm(`Remove ${f.name}?`) && router.delete(`/files/${f.id}`, opt)}>Remove</button></li>)}</ul> : <Empty title="No files yet">Add photos of the household items, or a PDF. Up to 15 MB each.</Empty>}
           </Card>}
+          <Panels slots={leadSlots.filter(x => x.tab?.[0] === tab)} extras={p.extras} record={lead} />
         </div>
         <aside className="space-y-4">
           <Card title="Next follow-up"><Input type="datetime-local" aria-label="Next follow-up" className="mt-0!" key={lead.next_follow_up_at} defaultValue={inputTime(lead.next_follow_up_at)} onBlur={e => e.target.value !== inputTime(lead.next_follow_up_at) && quick({ next_follow_up_at: e.target.value || null })} />{lead.next_follow_up_at && <p className="mt-2">{when(lead.next_follow_up_at)} <Due at={lead.next_follow_up_at} /></p>}</Card>
@@ -87,6 +91,7 @@ export default function Show(p: any) {
           </dl><Check label="Do not call" checked={lead.do_not_call} onChange={e => quick({ do_not_call: e.target.checked })} className="mt-2" /></Card>
           <Card title={`Lead score: ${p.score.value} of 100`}><ul className="space-y-1.5 text-sm">{p.score.parts.map((x: any) => <li key={x.label} className={cx('flex justify-between gap-2', !x.met && 'text-muted')}><span>{x.label}</span><span className="num">{x.met ? `+${x.points}` : '0'}</span></li>)}</ul></Card>
           {p.calls.length > 0 && <Card title="Calls" flush><ul className="divide-y divide-line">{p.calls.slice(0, 6).map((c: any) => <li key={c.id} className="px-4 py-2 text-sm">{plain(c.outcome)}{c.result && `, ${plain(c.result).toLowerCase()}`}{c.duration_sec > 0 && `, ${minutes(c.duration_sec)}`}<span className="block text-muted">{c.user?.name}, {when(c.started_at)}</span></li>)}</ul></Card>}
+          <Panels slots={leadSlots.filter(x => !x.tab)} extras={p.extras} record={lead} />
         </aside>
       </div>
       {open === 'edit' && <LeadForm lead={lead} onClose={() => setOpen(null)} />}

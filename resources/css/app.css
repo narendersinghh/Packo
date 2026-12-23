@@ -51,6 +51,15 @@
   .btn-bad { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-bad-soft px-4 py-2 text-sm font-semibold whitespace-nowrap text-bad hover:brightness-95; }
   .btn-icon { @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-soft hover:text-ink; }
   .link { @apply font-medium text-brand-text underline-offset-2 hover:underline; }
+  /* The five lanes of the Packo logo, from chocolate to yellow. */
+  .packo-logo { --l1: #3f1d0e; --l2: #6b3519; --l3: #a05a2a; --l4: #d18b45; --l5: #ffc21a; display: block; width: 100%; height: auto; }
+  .dark .packo-logo { --l1: #8a4a22; --l2: #c07a3e; --l3: #e8bd86; --l4: #fff3da; --l5: #ffc21a; }
+  .packo-logo .lane1 { stroke: var(--l1); } .packo-logo .dot1 { fill: var(--l1); stroke: none; }
+  .packo-logo .lane2 { stroke: var(--l2); } .packo-logo .dot2 { fill: var(--l2); stroke: none; }
+  .packo-logo .lane3 { stroke: var(--l3); } .packo-logo .dot3 { fill: var(--l3); stroke: none; }
+  .packo-logo .lane4 { stroke: var(--l4); } .packo-logo .dot4 { fill: var(--l4); stroke: none; }
+  .packo-logo .lane5 { stroke: var(--l5); } .packo-logo .dot5 { fill: var(--l5); stroke: none; }
+  .packo-logo .name { fill: var(--c-ink); }
   .num { font-variant-numeric: tabular-nums; }
   .th { @apply px-3 py-2.5 text-left text-sm font-medium whitespace-nowrap text-muted; }
   .td { @apply px-3 py-2.5 align-middle; }

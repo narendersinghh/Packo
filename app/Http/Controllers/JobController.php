@@ -12,6 +12,7 @@ use App\Services\Leads;
 use App\Services\Numbers;
 use App\Services\Pdf;
 use App\Support\India;
+use App\Support\Slots;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,7 @@ class JobController extends Controller
         return Inertia::render('Jobs/Show', [
             'job' => $move->load(['packingItems', 'lrs', 'quotation:id,number,version,total_paise,advance_paise']),
             'lead' => $lead->only('id', 'number', 'name', 'phone', 'email', 'pickup_city', 'drop_city') + ['from' => $lead->address('pickup'), 'to' => $lead->address('drop')],
+            'extras' => (object) Slots::data('Job', $move),
             'surveyItems' => $survey?->items->map(fn ($i) => $i->only('room', 'name', 'qty'))->values() ?? [],
             'invoices' => $move->invoices()->latest('id')->get()->map(fn ($i) => $i->only('id', 'number', 'type', 'total_paise', 'balance_paise', 'issue_date') + ['pay_status' => $i->paymentStatus()]),
             'received' => (int) $lead->payments()->whereNull('voided_at')->sum(DB::raw("case when kind = 'refund' then -1 * cast(amount_paise as signed) else cast(amount_paise as signed) end")),

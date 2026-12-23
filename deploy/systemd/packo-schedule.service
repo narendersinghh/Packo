@@ -1,0 +1,39 @@
+[Unit]
+Description=Packo planned work
+After=mysql.service redis-server.service packo-web.service
+Requires=mysql.service
+
+[Service]
+Type=oneshot
+User=packo
+Group=packo
+Environment=PHPRC=/etc/packo-php.ini HOME=/tmp
+WorkingDirectory=/srv/packo/current
+ExecStart=/usr/local/bin/php artisan schedule:run --no-interaction
+TimeoutStartSec=300
+
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/packo/shared/storage
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RemoveIPC=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0027
+

@@ -1,2 +1,2 @@
-{{-- The Packo logo and tagline. The same for every company. Its twin for React is resources/js/parts/Logo.tsx. --}}
-<span class="flex items-center gap-2.5"><img src="/icon.svg" alt="" width="40" height="40"><span><span class="block text-xl leading-tight font-bold">Packo</span><span class="block text-[0.8125rem] leading-tight text-muted">Every move, on track</span></span></span>
+{{-- The Packo logo and tagline, the same for every company. --}}
+<span class="block w-44 max-w-full">{!! file_get_contents(resource_path('svg/packo.svg')) !!}</span>

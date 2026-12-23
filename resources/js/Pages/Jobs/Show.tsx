@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { cx, date, money, plain, today, useShared } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
 import { JOB_TONE, PAY_TONE } from '../../parts/tones'
+import { jobSlots, Panels } from '../../slots'
 import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select } from '../../ui'
 
 const FLOW = ['booked', 'packing', 'loaded', 'in_transit', 'delivered', 'closed']
@@ -46,7 +47,7 @@ function Packing({ job, surveyItems }: { job: any; surveyItems: { room: string; 
   )
 }
 
-export default function Show({ job, lead, surveyItems, invoices, received, unallocated, lrDefaults }: any) {
+export default function Show({ job, lead, surveyItems, invoices, received, unallocated, lrDefaults, extras }: any) {
   const { user } = useShared()
   const f = useForm({ packing_date: job.packing_date ?? '', loading_date: job.loading_date ?? '', delivery_date: job.delivery_date ?? '', vehicle_number: job.vehicle_number ?? '', driver_name: job.driver_name ?? '', driver_phone: job.driver_phone ?? '', crew: job.crew ?? '', instructions: job.instructions ?? '' })
   const [lr, setLr] = useState<any>(null)
@@ -67,12 +68,14 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
               <Field label="Crew" className="sm:col-span-3" error={f.errors.crew}><Input value={f.data.crew} onChange={e => f.setData('crew', e.target.value)} /></Field><Field label="Instructions" className="sm:col-span-3"><Area rows={2} value={f.data.instructions} onChange={e => f.setData('instructions', e.target.value)} /></Field><div className="flex justify-end sm:col-span-3"><button className="btn-primary" disabled={!f.isDirty || f.processing}>Save plan</button></div></form></Card>
           <Card title="LR (bilty)" actions={<button className="btn" onClick={() => setLr({})}><Plus size={16} aria-hidden /> New LR</button>} flush>{job.lrs.length ? <ul className="divide-y divide-line">{job.lrs.map((l: any) => <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5"><button className="text-left" onClick={() => setLr(l)}><span className="link">{l.number}</span><span className="block text-sm text-muted">{date(l.issue_date)}, {l.vehicle_number}, {l.packages} packages, {l.gross_weight_kg} kg</span></button><a className="btn" href={`/lrs/${l.id}/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a></li>)}</ul> : <Empty title="No LR yet">Make it when the vehicle, packages and weight are known.</Empty>}</Card>
           <Packing key={job.packing_items.length} job={job} surveyItems={surveyItems} />
+          <Panels slots={jobSlots.filter(x => x.wide)} extras={extras} record={job} />
         </div>
         <aside className="space-y-4">
           <Card title="Money"><dl className="space-y-1.5"><div className="flex justify-between"><dt>Quoted</dt><dd className="num">{job.quotation ? <Link className="link" href={`/quotations/${job.quotation.id}`}>{money(job.quotation.total_paise)}</Link> : 'No quotation'}</dd></div>{job.quotation?.advance_paise > 0 && <div className="flex justify-between"><dt>Advance asked</dt><dd className="num">{money(job.quotation.advance_paise)}</dd></div>}<div className="flex justify-between font-semibold"><dt>Received</dt><dd className="num">{money(received)}</dd></div></dl>
             <div className="mt-4 grid gap-2"><button className="btn" onClick={() => setOpen('pay')}>Record advance</button><button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}>Make invoice</button></div></Card>
           {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{plain(i.pay_status)}</Badge></span></span></Link></li>)}</ul></Card>}
           <Card title="Status"><Badge tone={JOB_TONE[job.status]}>{plain(job.status)}</Badge></Card>
+          <Panels slots={jobSlots.filter(x => !x.wide)} extras={extras} record={job} />
         </aside>
       </div>
       {lr && <LrForm job={job} lr={lr.id ? lr : undefined} defaults={lrDefaults} onClose={() => setLr(null)} />}

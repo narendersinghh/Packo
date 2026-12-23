@@ -1,9 +1,8 @@
+import logo from '../../svg/packo.svg?raw'
 import { cx } from '../lib'
 
-/** The Packo logo and tagline. The same for every company. Its twin for plain pages is resources/views/logo.blade.php. */
-export const PackoLogo = () => (
-  <span className="flex items-center gap-2.5"><img src="/icon.svg" alt="" width={40} height={40} /><span><span className="block text-xl leading-tight font-bold">Packo</span><span className="block text-[0.8125rem] leading-tight text-muted">Every move, on track</span></span></span>
-)
+/** The Packo logo and tagline. The same for every company. Plain pages use resources/views/logo.blade.php with the same drawing. */
+export const PackoLogo = () => <span className="block w-44 max-w-full" dangerouslySetInnerHTML={{ __html: logo }} />
 
 /** The company's own name and logo, always below Packo's and never in its place. */
 export const CompanyTag = ({ name, logo, className }: { name: string; logo: string | null; className?: string }) => (

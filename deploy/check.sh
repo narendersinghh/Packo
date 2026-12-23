@@ -22,6 +22,8 @@ ok 'server software is not named' '! has "^(server|x-powered-by):"'
 ok 'cookies are locked down' 'has "^set-cookie: .*session.*secure; httponly; samesite=lax"'
 ok 'guessing passwords is slowed' 'for i in 1 2 3 4 5 6 7 8 9 10 11 12; do last=$(j=$(mktemp); t=$(get -c $j "https://$DOMAIN/login" | grep -oP "name=\"_token\" value=\"\K[^\"]+" | head -1); get -b $j -o /dev/null -w "%{http_code}" --data-urlencode "_token=$t" -d "email=nobody@example.com&password=wrong" "https://$DOMAIN/login"; rm -f $j); done; [ "$last" = 429 ]'
 
+ok 'background work runs' 'systemctl is-active packo-worker'
+ok 'planned work runs' 'systemctl is-active packo-schedule.timer && systemctl start packo-schedule.service'
 ok 'the app does not run as root' '[ "$(ps -o user= -p "$(systemctl show -P MainPID packo-web)")" = packo ]'
 ok 'the app cannot change its own code' '! runuser -u packo -- touch /srv/packo/current/public/index.php'
 ok 'the app cannot read the table-changing password' '! runuser -u packo -- cat /etc/packo/db.env'

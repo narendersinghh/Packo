@@ -53,7 +53,7 @@ jobs:
         run: |
           cp .env.example .env
           /usr/local/bin/php artisan key:generate -q
-          for n in '' 2 3 4 5 6 7 8 9; do mysql -h127.0.0.1 -uroot -ptests-only -e "CREATE DATABASE packo_test$n" 2>/dev/null; done
+          for n in '' $(seq 2 40) _race; do mysql -h127.0.0.1 -uroot -ptests-only -e "CREATE DATABASE packo_test$n" 2>/dev/null; done
           PHP=/usr/local/bin/php tests/run.sh
       - name: Known security problems in packages
         run: |

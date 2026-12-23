@@ -124,7 +124,7 @@ install -m 644 "$here"/systemd/* /etc/systemd/system/
 printf 'REPO=%q\nBRANCH=%q\nDOMAIN=%q\n' "$REPO" "$BRANCH" "$DOMAIN" > /etc/packo/deploy.env
 [ -f /etc/packo/backup.env ] || (umask 077; sed "s|@PASSWORD@|$(secret)|" "$here/backup.env" > /etc/packo/backup.env)
 systemctl daemon-reload
-systemctl enable -q packo-web packo-backup.timer packo-restore-test.timer
+systemctl enable -q packo-web packo-worker packo-schedule.timer packo-backup.timer packo-restore-test.timer
 systemctl start packo-backup.timer packo-restore-test.timer
 
 say 'Firewall and sign-in protection'

@@ -11,6 +11,7 @@ use App\Models\Source;
 use App\Models\Stage;
 use App\Services\Billing;
 use App\Services\Leads;
+use App\Support\Slots;
 use App\Support\India;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -166,6 +167,7 @@ class LeadController extends Controller
 
         return Inertia::render('Leads/Show', [
             'lead' => $lead->load('lostReason:id,name'),
+            'extras' => (object) Slots::data('Lead', $lead),
             'score' => Leads::score($lead),
             'activities' => $lead->activities()->with('user:id,name')->latest()->latest('id')->limit(200)->get(),
             'tasks' => $lead->tasks()->with('assignee:id,name')->orderByRaw("status = 'pending' desc")->orderBy('due_at')->get(),

@@ -1,0 +1,9 @@
+[Unit]
+Description=Packo planned work, every minute
+
+[Timer]
+OnCalendar=*:0/1
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

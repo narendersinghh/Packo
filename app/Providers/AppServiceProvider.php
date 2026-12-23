@@ -83,6 +83,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(30)->by($request->string('email')->lower()),
         ]);
         RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)->by($request->session()->get('login.id')));
+        RateLimiter::for('hooks', fn (Request $request) => Limit::perMinute(600)->by($request->path()));
         RateLimiter::for('public', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
         $audit = function (?User $user, string $action) {
