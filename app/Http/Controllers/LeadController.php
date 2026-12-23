@@ -10,6 +10,7 @@ use App\Models\SavedView;
 use App\Models\Source;
 use App\Models\Stage;
 use App\Services\Billing;
+use App\Services\CallLog;
 use App\Services\Leads;
 use App\Support\Slots;
 use App\Support\India;
@@ -232,8 +233,8 @@ class LeadController extends Controller
         ]);
         $connected = $data['outcome'] === 'connected';
         DB::transaction(function () use ($lead, $data, $connected) {
-            Call::create([
-                'lead_id' => $lead->id, 'user_id' => auth()->id(), 'phone' => $lead->phone, 'direction' => $data['direction'], 'outcome' => $data['outcome'],
+            CallLog::typed($lead, [
+                'user_id' => auth()->id(), 'phone' => $lead->phone, 'direction' => $data['direction'], 'outcome' => $data['outcome'],
                 'result' => $connected ? ($data['result'] ?? null) : null, 'duration_sec' => $connected ? ($data['duration_sec'] ?? 0) : 0,
                 'notes' => $data['notes'] ?? null, 'started_at' => $data['started_at'] ?? now(),
             ]);
