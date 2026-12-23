@@ -31,4 +31,8 @@ Each feature lives in its own files and plugs into the app. This keeps people wh
 - Text on screen is plain, short English. Buttons say what they do.
 - Every table, form and page works on a phone 375 pixels wide, in light and dark, and with a keyboard.
 - Lists load in pages, only with the columns they show, and have an index for each filter.
+- Dates in forms use `'date|'.self::DAY`, and moments `'date|'.self::MOMENT`: a year typed with two digits is otherwise a server error.
+- Planned work uses `Schedule::call()`, never `Schedule::command()`: the server does not let PHP start programs.
+- Before changing money or a status, lock the lead first (`Lead::lockForUpdate()`), then read the record again.
+- Links to one record are not loaded ahead (`prefetch`), or the activity log misses that it was opened.
 - Each feature has tests, including who may not use it and that companies stay apart.
