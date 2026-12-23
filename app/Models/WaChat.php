@@ -2,13 +2,26 @@
 
 namespace App\Models;
 
+use App\Services\WhatsApp;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WaChat extends Record
 {
-    protected $casts = ['bot_state' => 'array', 'last_in_at' => 'datetime', 'last_message_at' => 'datetime', 'opted_out_at' => 'datetime'];
+    protected $casts = ['bot_state' => 'array', 'last_in_at' => 'datetime', 'last_message_at' => 'datetime', 'opted_out_at' => 'datetime', 'marketing_stopped_at' => 'datetime'];
+
+    protected static function booted(): void
+    {
+        parent::booted();
+        static::saved(fn () => WhatsApp::changed());
+    }
+
+    /** The name shown in the activity log. */
+    public function auditName(): ?string
+    {
+        return $this->name ?? $this->phone;
+    }
 
     public function lead(): BelongsTo
     {

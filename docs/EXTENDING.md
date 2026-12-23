@@ -16,7 +16,7 @@ Each feature lives in its own files and plugs into the app. This keeps people wh
 
 ## Shared services
 
-- `WhatsApp::text($chat, $body)` and `WhatsApp::template($lead, 'name', [...])` send WhatsApp messages
+- `WhatsApp::text($chat, $body, 'bot', ['id' => 'Button'])` and `WhatsApp::template($lead, 'name', ['link' => ..., 'amount' => ...])` send WhatsApp messages; `WhatsApp::media()` sends a private file. `text` and `media` throw a `ValidationException` when the chat is closed or the customer sent STOP. `template` returns null. A tapped button comes back as a message of type `button` with its id in `meta.button`
 - `Mailer::send($lead, $subject, $body)` sends email
 - `Automations::fire('trigger', $lead, [...])` tells the automations that something happened
 - `Leads::create([...])` is the only way to make a lead; `Leads::moveTo()` the only way to change its stage
