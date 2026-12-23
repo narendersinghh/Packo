@@ -5,7 +5,7 @@ import { date, money } from '../../lib'
 import { CLAIM, ClaimFields, emptyItem, SOURCE } from '../../parts/claims'
 import { Badge, Card, Empty, Modal } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['delivery', 'Delivery']
 export const order = 70
 
 function NewClaim({ id, onClose }: { id: number; onClose: () => void }) {

@@ -47,7 +47,8 @@ class EveryRouteTest extends TestCase
         $tried = 0;
         foreach (Route::getRoutes() as $route) {
             $names = $route->parameterNames();
-            if (! $names || array_diff($names, array_keys($this->ids)) || ! in_array('auth', $route->gatherMiddleware(), true)) {
+            if (! $names || array_diff($names, array_keys($this->ids)) || ! in_array('auth', $route->gatherMiddleware(), true)
+                || str_starts_with($route->uri(), 'vendor-payments/')) { // Another kind of payment; see EveryRouteTest.
                 continue;
             }
             $path = '/'.preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => $this->ids[$m[1]], $route->uri());

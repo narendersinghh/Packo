@@ -4,7 +4,7 @@ import { money, today } from '../../lib'
 import { firstError, FormModal, onceKey } from '../../parts/operations'
 import { Badge, Card, Empty, Field, Input } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['goods', 'Goods and papers']
 export const order = 30
 
 interface Item { id: number; name: string; unit: string; stock_qty: number; used: number; low: boolean; cost?: number }

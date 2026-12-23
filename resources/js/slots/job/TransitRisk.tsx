@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { date, money, today, useShared } from '../../lib'
 import { Badge, Card, Field, Input, Modal, Money, Note, Select, Table, type Tone } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['delivery', 'Delivery']
 export const order = 65
 const STATUS: Record<string, [string, Tone]> = { waiting: ['Waiting for the customer', 'warn'], accepted: ['Accepted', 'good'], declined: ['Declined', 'plain'] }
 const KIND: Record<string, string> = { fov: "Carrier's risk (FOV)", insurance: 'Transit insurance' }

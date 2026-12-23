@@ -1,7 +1,8 @@
 import { cx, money } from '../../lib'
 import { Card } from '../../ui'
 
-export const order = 10
+export const tab: [string, string] = ['costs', 'Costs']
+export const order = 5
 
 export default function JobProfit({ data: p }: { data: any }) {
   const row = (label: string, value: number) => value !== 0 && <div className="flex justify-between"><dt>{label}</dt><dd className="num">{money(value)}</dd></div>

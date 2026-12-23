@@ -5,7 +5,7 @@ import { date, MODES, money, today, useShared, type Named } from '../../lib'
 import { Decide, EXPENSE_TONE, EXPENSE_WORD, FileInput, firstError, FormModal, ModeSelect, onceKey } from '../../parts/operations'
 import { Badge, Card, Confirm, Empty, Field, Input, Money, Select } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['costs', 'Costs']
 export const order = 20
 
 interface Balance { worker_id: number; name: string; advance: number; spent: number; waiting: number; balance: number }

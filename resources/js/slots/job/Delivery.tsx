@@ -5,7 +5,7 @@ import { inputTime, plain, today, useShared, when } from '../../lib'
 import { PhotoButton, SOURCE } from '../../parts/claims'
 import { Area, Card, Confirm, Empty, Field, Input, Modal, Note, Select } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['delivery', 'Delivery']
 export const order = 60
 
 function Paper({ id, relations, onClose }: { id: number; relations: Record<string, string>; onClose: () => void }) {

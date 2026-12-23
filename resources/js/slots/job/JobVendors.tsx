@@ -5,7 +5,7 @@ import { money, type Named } from '../../lib'
 import { CancelForm, ChargeForm, left, VendorPayForm } from '../../parts/operations'
 import { Card, Empty } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['costs', 'Costs']
 export const order = 25
 
 export default function JobVendors({ record: job, data }: { record: any; data: { vendors: (Named & { phone: string | null; owed: number; paid: number; left: number })[]; charges: any[]; list: Named[] } }) {

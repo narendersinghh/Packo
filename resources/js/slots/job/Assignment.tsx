@@ -5,7 +5,7 @@ import { cx, shortDate, telLink, useShared, xsrf } from '../../lib'
 import { VehicleForm } from '../../parts/operations'
 import { Badge, Card, Empty, Field, Input, Modal, Money, Note, Select } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['plan', 'Plan and crew']
 export const order = 5
 
 interface Warning { key: string; text: string; strong: boolean; reason: string | null; by: string | null }

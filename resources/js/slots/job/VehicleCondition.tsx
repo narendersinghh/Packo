@@ -5,7 +5,7 @@ import { date } from '../../lib'
 import { FormModal } from '../../parts/operations'
 import { Badge, Card, Field, Input, Select } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['goods', 'Goods and papers']
 export const order = 40
 
 export function ConditionDetails({ url, method = 'post', report, onClose }: { url: string; method?: 'post' | 'put'; report?: any; onClose: () => void }) {

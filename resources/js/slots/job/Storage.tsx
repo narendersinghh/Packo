@@ -5,7 +5,7 @@ import { date, money, plain, today } from '../../lib'
 import { PAY_TONE } from '../../parts/tones'
 import { Area, Badge, Card, Empty, Field, Input, Modal, Money } from '../../ui'
 
-export const wide = true
+export const tab: [string, string] = ['delivery', 'Delivery']
 export const order = 75
 
 function GoodsForm({ job, goods, locations, onClose }: { job: any; goods?: any; locations: string[]; onClose: () => void }) {

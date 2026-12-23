@@ -1,12 +1,13 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import { FileText, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { cx, date, money, plain, today, useShared } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
-import { JOB_TONE, PAY_TONE } from '../../parts/tones'
+import { PAY_TONE } from '../../parts/tones'
 import { jobSlots, Panels } from '../../slots'
-import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select } from '../../ui'
+import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Tabs } from '../../ui'
 
+const TABS: [string, string][] = [['plan', 'Plan and crew'], ['goods', 'Goods and papers'], ['delivery', 'Delivery'], ['costs', 'Costs']]
 const FLOW = ['booked', 'packing', 'loaded', 'in_transit', 'delivered', 'closed']
 
 function LrForm({ job, lr, defaults, onClose }: { job: any; lr?: any; defaults: any; onClose: () => void }) {
@@ -52,6 +53,10 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
   const f = useForm({ packing_date: job.packing_date ?? '', loading_date: job.loading_date ?? '', delivery_date: job.delivery_date ?? '', vehicle_number: job.vehicle_number ?? '', driver_name: job.driver_name ?? '', driver_phone: job.driver_phone ?? '', crew: job.crew ?? '', instructions: job.instructions ?? '' })
   const [lr, setLr] = useState<any>(null)
   const [open, setOpen] = useState<'pay' | 'cancel' | null>(null)
+  const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return TABS.some(x => x[0] === t) ? t! : 'plan' })
+  const pick = (t: string) => { setTab(t); history.replaceState(history.state, '', `/jobs/${job.id}?tab=${t}`) }
+  // Hidden, not removed, so that a half-filled form in another tab is not lost.
+  const part = (k: string, children?: ReactNode) => <div key={k} hidden={k !== tab} className="space-y-4">{children}<Panels slots={jobSlots.filter(x => x.tab?.[0] === k)} extras={extras} record={job} /></div>
   const at = FLOW.indexOf(job.status)
   const next = FLOW[at + 1]
   const setStatus = (status: string) => router.post(`/jobs/${job.id}/status`, { status }, { preserveScroll: true })
@@ -66,19 +71,23 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
       {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled.</Note> : <ol className="mb-4 flex gap-1 overflow-x-auto" aria-label="Progress">{FLOW.map((s, i) => <li key={s} className="flex-1"><button aria-current={i === at ? 'step' : undefined} onClick={() => i !== at && setStatus(s)} className={cx('min-h-10 w-full rounded-lg px-3 text-sm font-semibold whitespace-nowrap', i <= at ? 'bg-brand text-brand-ink' : 'border border-line bg-surface hover:bg-soft')}>{plain(s)}</button></li>)}</ol>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
+          <Tabs label="Sections" value={tab} onChange={pick} items={TABS.filter(([k]) => k !== 'costs' || jobSlots.some(x => x.tab?.[0] === k && extras[x.name] != null))} />
+          {part('plan',
           <Card title="Plan"><div className="mb-4 grid gap-3 sm:grid-cols-2"><p><span className="block text-sm text-muted">From</span>{lead.from || 'Not known'}</p><p><span className="block text-sm text-muted">To</span>{lead.to || 'Not known'}</p></div>
             <form className="grid gap-3 sm:grid-cols-3" onSubmit={e => { e.preventDefault(); f.put(`/jobs/${job.id}`, { preserveScroll: true, onSuccess: () => f.setDefaults() }) }}>{box('packing_date', 'Packing date', 'date')}{box('loading_date', 'Loading date', 'date')}{box('delivery_date', 'Delivery date', 'date')}{box('vehicle_number', 'Vehicle number')}{box('driver_name', 'Driver')}{box('driver_phone', 'Driver phone', 'tel')}
-              <Field label="Crew" className="sm:col-span-3" error={f.errors.crew}><Input disabled={fixed('crew')} value={fixed('crew') ? job.crew ?? '' : f.data.crew} onChange={e => f.setData('crew', e.target.value)} /></Field><Field label="Instructions" className="sm:col-span-3"><Area rows={2} value={f.data.instructions} onChange={e => f.setData('instructions', e.target.value)} /></Field><div className="flex justify-end sm:col-span-3"><button className="btn-primary" disabled={!f.isDirty || f.processing}>Save plan</button></div></form></Card>
+              <Field label="Crew" className="sm:col-span-3" error={f.errors.crew}><Input disabled={fixed('crew')} value={fixed('crew') ? job.crew ?? '' : f.data.crew} onChange={e => f.setData('crew', e.target.value)} /></Field><Field label="Instructions" className="sm:col-span-3"><Area rows={2} value={f.data.instructions} onChange={e => f.setData('instructions', e.target.value)} /></Field><div className="flex justify-end sm:col-span-3"><button className="btn-primary" disabled={!f.isDirty || f.processing}>Save plan</button></div></form></Card>)}
+          {part('goods', <>
           <Card title="LR (bilty)" actions={<button className="btn" onClick={() => setLr({})}><Plus size={16} aria-hidden /> New LR</button>} flush>{job.lrs.length ? <ul className="divide-y divide-line">{job.lrs.map((l: any) => <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5"><button className="text-left" onClick={() => setLr(l)}><span className="link">{l.number}</span><span className="block text-sm text-muted">{date(l.issue_date)}, {l.vehicle_number}, {l.packages} packages, {l.gross_weight_kg} kg</span></button><a className="btn" href={`/lrs/${l.id}/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a></li>)}</ul> : <Empty title="No LR yet">Make it when the vehicle, packages and weight are known.</Empty>}</Card>
           <Packing key={job.packing_items.length} job={job} surveyItems={surveyItems} />
-          <Panels slots={jobSlots.filter(x => x.wide)} extras={extras} record={job} />
+          </>)}
+          {part('delivery')}
+          {part('costs')}
         </div>
         <aside className="space-y-4">
           <Card title="Money"><dl className="space-y-1.5"><div className="flex justify-between"><dt>Quoted</dt><dd className="num">{job.quotation ? <Link className="link" href={`/quotations/${job.quotation.id}`}>{money(job.quotation.total_paise)}</Link> : 'No quotation'}</dd></div>{job.quotation?.advance_paise > 0 && <div className="flex justify-between"><dt>Advance asked</dt><dd className="num">{money(job.quotation.advance_paise)}</dd></div>}<div className="flex justify-between font-semibold"><dt>Received</dt><dd className="num">{money(received)}</dd></div></dl>
             <div className="mt-4 grid gap-2"><button className="btn" onClick={() => setOpen('pay')}>Record advance</button><button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}>Make invoice</button></div></Card>
           {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{plain(i.pay_status)}</Badge></span></span></Link></li>)}</ul></Card>}
-          <Card title="Status"><Badge tone={JOB_TONE[job.status]}>{plain(job.status)}</Badge></Card>
-          <Panels slots={jobSlots.filter(x => !x.wide)} extras={extras} record={job} />
+          <Panels slots={jobSlots.filter(x => !x.tab)} extras={extras} record={job} />
         </aside>
       </div>
       {lr && <LrForm job={job} lr={lr.id ? lr : undefined} defaults={lrDefaults} onClose={() => setLr(null)} />}

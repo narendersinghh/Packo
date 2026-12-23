@@ -93,8 +93,17 @@ class CallController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Someone who does not hold this lead for a call may touch it only when it is theirs anyway. */
+    private function holds(Request $request, Lead $lead): void
+    {
+        if (! CallHold::where(['lead_id' => $lead->id, 'user_id' => $request->user()->id])->exists()) {
+            $this->allow($lead);
+        }
+    }
+
     public function result(Request $request, Lead $lead): RedirectResponse
     {
+        $this->holds($request, $lead);
         $data = $request->validate([
             'result' => ['required', Rule::in(CallQueue::RESULTS)], 'at' => ['nullable', 'required_if:result,call_back', 'date', 'after:now'], 'notes' => 'nullable|string|max:2000',
             'duration_sec' => 'nullable|integer|between:0,36000', 'lost_reason_id' => ['nullable', $this->own('lost_reasons')], 'stop' => 'boolean',
@@ -111,6 +120,7 @@ class CallController extends Controller
 
     public function skip(Request $request, Lead $lead): RedirectResponse
     {
+        $this->holds($request, $lead);
         CallQueue::skip($request->user(), $lead);
         $this->advance($request);
 

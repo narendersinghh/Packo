@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { date, today, when } from '../../lib'
 import { Badge, Card, Check, Confirm, Field, Input, Note, Stars } from '../../ui'
 
+export const tab: [string, string] = ['delivery', 'Delivery']
 export const order = 10
 
 export default function CustomerLink({ record, data }: { record: any; data: any }) {

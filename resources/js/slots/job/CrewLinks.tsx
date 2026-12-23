@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react'
 import { shortDate, when } from '../../lib'
 import { Badge, Card, Field, Input } from '../../ui'
 
+export const tab: [string, string] = ['delivery', 'Delivery']
 export const order = 11
 const STATE: Record<string, ['good' | 'warn' | 'plain', string]> = { ok: ['good', 'Open'], early: ['warn', 'Not open yet'], ended: ['plain', 'Ended'] }
 
