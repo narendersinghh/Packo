@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Quotation;
+use App\Services\Billing;
+use App\Support\Tenant;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\View\View;
+
+/** The only pages a customer can open. The private link decides which quotation and company they see. */
+class PublicQuotationController extends Controller
+{
+    private function find(string $token): Quotation
+    {
+        $quotation = Quotation::withoutGlobalScope('company')->where('token_hash', hash('sha256', $token))->with('company')->firstOrFail();
+        app(Tenant::class)->set($quotation->company);
+        abort_if($quotation->status === 'sent' && $quotation->isExpired(), 410);
+        abort_if($quotation->status === 'accepted' && $quotation->decided_at->lt(now()->subDays(60)), 410);
+
+        return $quotation;
+    }
+
+    public function show(Request $request, string $token): View
+    {
+        $quotation = $this->find($token);
+        // Staff checking the link should not count as the customer reading it.
+        if (! $quotation->viewed_at && ! $request->user()) {
+            $quotation->update(['viewed_at' => now()]);
+            $quotation->lead?->log('quotation', "Customer opened quotation {$quotation->label()}");
+        }
+
+        return view('public.quotation', ['doc' => $quotation->load('lines'), 'company' => $quotation->company, 'token' => $token]);
+    }
+
+    public function pdf(string $token): Response
+    {
+        return QuotationController::render($this->find($token));
+    }
+
+    public function accept(Request $request, string $token): RedirectResponse
+    {
+        $data = $request->validate(['name' => 'required|string|min:2|max:100', 'agree' => 'accepted'], ['agree.accepted' => 'Please tick the box to accept.', 'name.required' => 'Please type your name.']);
+        Billing::accept($this->find($token), $data['name'], $request->ip());
+
+        return redirect()->route('quote.public', $token);
+    }
+
+    public function reject(Request $request, string $token): RedirectResponse
+    {
+        $data = $request->validate(['reason' => 'nullable|string|max:300']);
+        $quotation = $this->find($token);
+        abort_unless($quotation->status === 'sent', 409);
+        $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => 'Customer', 'decided_ip' => $request->ip()]);
+        $quotation->lead?->log('quotation', "Customer declined quotation {$quotation->label()}".(! empty($data['reason']) ? ': '.$data['reason'] : ''));
+
+        return redirect()->route('quote.public', $token);
+    }
+}

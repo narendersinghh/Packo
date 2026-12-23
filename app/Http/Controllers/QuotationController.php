@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Lead;
+use App\Models\Quotation;
+use App\Models\TaxRule;
+use App\Services\Billing;
+use App\Services\Numbers;
+use App\Services\Pdf;
+use App\Services\QuoteCalculator;
+use App\Support\India;
+use App\Support\Tenant;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class QuotationController extends Controller
+{
+    /** Shared with invoices: who is billed, and the priced lines. */
+    public static function documentRules(): array
+    {
+        return [
+            'issue_date' => 'required|date', 'customer_name' => 'required|string|max:120', 'customer_phone' => 'nullable|string|max:20', 'customer_email' => 'nullable|email|max:255',
+            'customer_address' => 'nullable|string|max:500', 'customer_gstin' => ['nullable', 'regex:'.India::GSTIN], 'place_of_supply' => ['required', Rule::in(array_keys(India::STATES))],
+            'discount_paise' => 'required|integer|min:0|max:99999999999', 'terms' => 'nullable|string|max:8000',
+            'lines' => 'required|array|min:1|max:60', 'lines.*.description' => 'required|string|max:300', 'lines.*.qty' => 'required|numeric|between:0.01,999999',
+            'lines.*.unit' => 'nullable|string|max:20', 'lines.*.rate_paise' => 'required|integer|min:0|max:9999999999', 'lines.*.tax_rule_id' => 'required|integer',
+        ];
+    }
+
+    public const MESSAGES = ['customer_gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.', 'lines.required' => 'Add at least one line.',
+        'lines.*.description.required' => 'Every line needs a description.', 'lines.*.tax_rule_id.required' => 'Choose a tax rule for every line.'];
+
+    public static function taxRules(): array
+    {
+        return TaxRule::validOn(today()->toDateString())->orderBy('name')->get(['id', 'name', 'sac', 'rate', 'mode', 'confirmed'])->toArray();
+    }
+
+    private function rules(): array
+    {
+        return [...self::documentRules(), 'valid_until' => 'required|date|after_or_equal:issue_date', 'moving_from' => 'nullable|string|max:400', 'moving_to' => 'nullable|string|max:400',
+            'move_date' => 'nullable|date', 'total_cft' => 'nullable|numeric|between:0,99999', 'advance_paise' => 'nullable|integer|min:0|max:99999999999',
+            'notes' => 'nullable|string|max:3000', 'survey_id' => ['nullable', $this->own('surveys')]];
+    }
+
+    public function index(Request $request): Response
+    {
+        $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(['draft', 'sent', 'accepted', 'rejected', 'superseded', 'expired'])]]);
+        $page = $this->visible(Quotation::query())->with('lead:id,name,owner_id')
+            ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('customer_name', 'like', $this->like($v))->orWhere('number', 'like', $this->like($v))))
+            ->when($f['status'] ?? null, fn ($q, $v) => $v === 'expired'
+                ? $q->whereIn('status', ['draft', 'sent'])->where('valid_until', '<', today()) : $q->where('status', $v)->when(in_array($v, ['draft', 'sent'], true), fn ($q) => $q->where('valid_until', '>=', today())))
+            ->latest('id')->paginate(25);
+
+        return Inertia::render('Quotations/Index', ['filters' => (object) $f, 'quotations' => $this->page($page, fn ($q) => [
+            ...$q->only('id', 'lead_id', 'customer_name', 'status', 'issue_date', 'valid_until', 'total_paise', 'viewed_at'), 'label' => $q->label(), 'expired' => $q->isExpired()])]);
+    }
+
+    public function create(Lead $lead): Response
+    {
+        $this->allow($lead);
+        $company = app(Tenant::class)->company();
+        $survey = $lead->surveys()->where('total_cft', '>', 0)->withSum('items as declared', 'declared_value_paise')->latest('id')->first();
+
+        return Inertia::render('Quotations/Edit', [
+            'lead' => $lead->only('id', 'number', 'name', 'phone'), 'taxRules' => self::taxRules(), 'survey' => $survey?->only('id', 'total_cft', 'declared'),
+            'stairFloors' => (int) collect(['pickup', 'drop'])->sum(fn ($e) => $lead->{$e.'_lift'} === false ? max(0, (int) $lead->{$e.'_floor'}) : 0),
+            'quotation' => [
+                'issue_date' => today()->toDateString(), 'valid_until' => today()->addDays((int) $company->setting('quotation_valid_days'))->toDateString(),
+                'customer_name' => $lead->name, 'customer_phone' => $lead->phone, 'customer_email' => $lead->email, 'customer_address' => $lead->address('pickup'), 'customer_gstin' => '',
+                // For a customer without GSTIN, tax follows the place where the goods are handed over.
+                'place_of_supply' => $lead->pickup_state ?? $company->state_code ?? '07',
+                'moving_from' => $lead->address('pickup'), 'moving_to' => $lead->address('drop'), 'move_date' => $lead->move_date?->toDateString(), 'total_cft' => $survey->total_cft ?? 0,
+                'survey_id' => $survey?->id, 'discount_paise' => 0, 'advance_paise' => 0, 'terms' => $company->setting('quotation_terms'), 'notes' => '', 'lines' => [],
+            ],
+        ]);
+    }
+
+    private function save(Quotation $quotation, array $data): Quotation
+    {
+        return DB::transaction(function () use ($quotation, $data) {
+            $lines = Billing::withTax($data['lines'], $data['issue_date']);
+            $discount = $data['discount_paise'];
+            unset($data['lines'], $data['discount_paise']);
+            $data['advance_paise'] ??= 0;
+            $data['total_cft'] ??= 0;
+            if (! $quotation->exists) {
+                $quotation->number = Numbers::next('quotation', new \DateTimeImmutable($data['issue_date']));
+                $quotation->created_by = auth()->id();
+            }
+            $quotation->fill($data)->save();
+            $quotation->setLines($lines, $discount);
+
+            return $quotation;
+        });
+    }
+
+    public function store(Request $request, Lead $lead): RedirectResponse
+    {
+        $this->allow($lead);
+        $quotation = $this->save(new Quotation(['lead_id' => $lead->id]), $request->validate($this->rules(), self::MESSAGES));
+        $lead->log('quotation', "Quotation {$quotation->label()} made for ".India::money($quotation->total_paise));
+
+        return redirect("/quotations/{$quotation->id}")->with('success', "Quotation {$quotation->label()} saved.");
+    }
+
+    public function show(Quotation $quotation): Response
+    {
+        $lead = $this->allow($quotation->lead);
+        $company = app(Tenant::class)->company();
+
+        return Inertia::render('Quotations/Edit', [
+            'lead' => $lead->only('id', 'number', 'name', 'phone'), 'taxRules' => self::taxRules(),
+            'quotation' => [...$quotation->load('lines')->toArray(), 'label' => $quotation->label(), 'expired' => $quotation->isExpired(), 'has_link' => (bool) $quotation->token_hash],
+            'jobId' => $quotation->status === 'accepted' ? $lead->moves()->where('quotation_id', $quotation->id)->value('id') : null,
+            'survey' => null, 'stairFloors' => 0, 'message' => "Hello {$quotation->customer_name}, here is your moving quotation from {$company->name}. You can read it and accept it here: ",
+        ]);
+    }
+
+    public function update(Request $request, Quotation $quotation): RedirectResponse
+    {
+        $this->allow($quotation->lead);
+        abort_unless($quotation->status === 'draft', 409, 'Only a draft can be changed. Make a new version instead.');
+        $this->save($quotation, $request->validate($this->rules(), self::MESSAGES));
+
+        return back()->with('success', 'Quotation saved.');
+    }
+
+    public function destroy(Quotation $quotation): RedirectResponse
+    {
+        $lead = $this->allow($quotation->lead);
+        abort_unless($quotation->status === 'draft', 409, 'Only a draft can be deleted.');
+        DB::transaction(function () use ($quotation) {
+            $quotation->lines()->delete();
+            $quotation->delete();
+        });
+
+        return redirect("/leads/{$lead->id}?tab=quotes")->with('success', 'Draft deleted.');
+    }
+
+    /** Copy into a new version; the customer's old link stops working. */
+    public function revise(Quotation $quotation): RedirectResponse
+    {
+        $this->allow($quotation->lead);
+        abort_if($quotation->status === 'accepted', 409, 'An accepted quotation cannot be changed.');
+        $copy = DB::transaction(function () use ($quotation) {
+            $company = app(Tenant::class)->company();
+            Quotation::lockForUpdate()->findOrFail($quotation->id);
+            $copy = $quotation->replicate(['token_hash', 'sent_at', 'viewed_at', 'decided_at', 'decided_by', 'decided_ip']);
+            $copy->fill(['status' => 'draft', 'version' => Quotation::where('number', $quotation->number)->max('version') + 1, 'created_by' => auth()->id(),
+                'issue_date' => today(), 'valid_until' => today()->addDays((int) $company->setting('quotation_valid_days'))])->save();
+            foreach ($quotation->lines as $line) {
+                $line->replicate()->fill(['document_id' => $copy->id])->save();
+            }
+            $quotation->update(['status' => 'superseded', 'token_hash' => null]);
+
+            return $copy;
+        });
+
+        return redirect("/quotations/{$copy->id}")->with('success', "New version {$copy->label()} started.");
+    }
+
+    public function calculate(Request $request): JsonResponse
+    {
+        return response()->json(QuoteCalculator::suggest($request->validate(['cft' => 'required|numeric|between:0,99999', 'km' => 'required|numeric|between:0,9999',
+            'stair_floors' => 'required|integer|between:0,200', 'cars' => 'required|integer|between:0,20', 'bikes' => 'required|integer|between:0,20', 'declared_value' => 'required|numeric|min:0'])));
+    }
+
+    /** Create the customer's private link. Only its hash is stored, so it is shown once. */
+    public function link(Quotation $quotation): RedirectResponse
+    {
+        $lead = $this->allow($quotation->lead);
+        abort_unless(in_array($quotation->status, ['draft', 'sent'], true) && ! $quotation->isExpired(), 409, 'This quotation is closed or past its valid date.');
+        $token = Str::random(48);
+        $quotation->update(['token_hash' => hash('sha256', $token), 'status' => 'sent', 'sent_at' => now()]);
+        $lead->log('quotation', "Customer link made for quotation {$quotation->label()}");
+
+        return back()->with('link', route('quote.public', $token));
+    }
+
+    public function accept(Request $request, Quotation $quotation): RedirectResponse
+    {
+        $this->allow($quotation->lead);
+        $move = Billing::accept($quotation, $request->user()->name.' (staff, customer confirmed)', $request->ip());
+
+        return redirect("/jobs/{$move->id}")->with('success', "Accepted. Job {$move->number} is ready.");
+    }
+
+    public function reject(Quotation $quotation): RedirectResponse
+    {
+        $lead = $this->allow($quotation->lead);
+        abort_unless(in_array($quotation->status, ['draft', 'sent'], true), 409);
+        $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => auth()->user()->name, 'token_hash' => null]);
+        $lead->log('quotation', "Quotation {$quotation->label()} marked as rejected");
+
+        return back();
+    }
+
+    public function pdf(Quotation $quotation): HttpResponse
+    {
+        $this->allow($quotation->lead);
+
+        return self::render($quotation);
+    }
+
+    public static function render(Quotation $quotation): HttpResponse
+    {
+        return Pdf::response('pdf.quotation', ['doc' => $quotation->load('lines'), 'title' => 'Quotation '.$quotation->label(), 'watermark' => $quotation->status === 'draft' ? 'DRAFT' : null]);
+    }
+}

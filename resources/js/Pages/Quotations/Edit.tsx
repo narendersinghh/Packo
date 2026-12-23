@@ -1,0 +1,82 @@
+import { Head, Link, router, useForm } from '@inertiajs/react'
+import { FileText, Link2, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { date, plain, telLink, useShared, waLink, when, type Line, type TaxRule } from '../../lib'
+import LineEditor, { blankLine, defaultRule } from '../../parts/LineEditor'
+import { QUOTE_TONE } from '../../parts/tones'
+import { Area, Badge, Card, Confirm, Field, Input, Modal, Money, Note, Page, Select } from '../../ui'
+
+const xsrf = () => decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+
+function Calculator({ start, onUse, onClose }: { start: Record<string, any>; onUse: (l: any[]) => void; onClose: () => void }) {
+  const [v, setV] = useState<Record<string, any>>({ km: '', cars: 0, bikes: 0, ...start })
+  const [msg, setMsg] = useState('')
+  const box = (k: string, label: string, hint?: string) => <Field label={label} hint={hint}><Input inputMode="decimal" value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
+  const run = async () => {
+    const r = await fetch('/quotations/calculate', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, +x || 0]))) })
+    const lines = r.ok ? await r.json() : null
+    if (!lines) setMsg('Check the numbers and try again.')
+    else if (!lines.length) setMsg('Your rates are not set yet. An admin can enter them in Settings, Rates.')
+    else onUse(lines)
+  }
+  return (
+    <Modal title="Work out the price" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={run}>Fill in lines</button></>}>
+      {msg && <Note tone="warn" className="mb-3">{msg}</Note>}
+      <div className="grid grid-cols-2 gap-3">{box('cft', 'Volume (CFT)')}{box('km', 'Distance (km)')}{box('stair_floors', 'Floors by stairs', 'Both ends added, where there is no lift')}{box('declared_value', 'Declared value (₹)')}{box('cars', 'Cars')}{box('bikes', 'Bikes')}</div>
+    </Modal>
+  )
+}
+
+function Edit({ quotation: q, lead, taxRules, survey, stairFloors, jobId, message }: { quotation: any; lead: any; taxRules: TaxRule[]; survey: any; stairFloors: number; jobId?: number; message?: string }) {
+  const { lookups } = useShared()
+  const locked = !!q.id && q.status !== 'draft'
+  const firstRule = defaultRule(taxRules)
+  const f = useForm<Record<string, any>>({
+    issue_date: q.issue_date, valid_until: q.valid_until, customer_name: q.customer_name ?? '', customer_phone: q.customer_phone ?? '', customer_email: q.customer_email ?? '', customer_address: q.customer_address ?? '', customer_gstin: q.customer_gstin ?? '',
+    place_of_supply: q.place_of_supply, moving_from: q.moving_from ?? '', moving_to: q.moving_to ?? '', move_date: q.move_date ?? '', total_cft: q.total_cft ?? 0, survey_id: q.survey_id ?? null, discount_paise: q.discount_paise ?? 0, advance_paise: q.advance_paise ?? 0,
+    terms: q.terms ?? '', notes: q.notes ?? '', lines: (q.lines.length ? q.lines.map((l: any) => ({ description: l.description, qty: l.qty, unit: l.unit, rate_paise: l.rate_paise, tax_rule_id: l.tax_rule_id, tax_mode: l.tax_mode, tax_rate: l.tax_rate })) : [blankLine(firstRule)]) as Line[],
+  })
+  const [open, setOpen] = useState<'calc' | 'delete' | 'accept' | null>(null)
+  const status = q.expired ? 'expired' : q.status
+  const bind = (k: string) => ({ disabled: locked, value: f.data[k] ?? '', onChange: (e: any) => f.setData(k, e.target.value) })
+  const save = () => (q.id ? f.put(`/quotations/${q.id}`, { preserveScroll: true }) : f.post(`/leads/${lead.id}/quotations`))
+  const act = (a: string) => router.post(`/quotations/${q.id}/${a}`, {}, { preserveScroll: true })
+  const live = ['draft', 'sent'].includes(q.status) && !q.expired
+  return (
+    <Page back={{ href: `/leads/${lead.id}?tab=quotes`, label: lead.name }} title={q.id ? `Quotation ${q.label}` : 'New quotation'} note={q.id && <span className="flex flex-wrap items-center gap-2"><Badge tone={QUOTE_TONE[status]}>{plain(status)}</Badge>{q.viewed_at && <span>Opened by the customer {when(q.viewed_at)}</span>}{q.decided_at && <span>{plain(q.status)} by {q.decided_by}, {when(q.decided_at)}</span>}</span>}
+      actions={<>
+        {q.id && <a className="btn" href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a>}
+        {q.id && live && <button className="btn" disabled={f.isDirty && !locked} title={f.isDirty && !locked ? 'Save your changes first' : undefined} onClick={() => act('link')}><Link2 size={16} aria-hidden /> {q.has_link ? 'New customer link' : 'Customer link'}</button>}
+        {q.id && live && <button className="btn" onClick={() => setOpen('accept')}>Customer accepted</button>}
+        {q.status === 'sent' && <button className="btn" onClick={() => act('reject')}>Rejected</button>}
+        {locked && q.status !== 'accepted' && <button className="btn-primary" onClick={() => act('revise')}>Make new version</button>}
+        {jobId && <Link className="btn-primary" href={`/jobs/${jobId}`}>Open job</Link>}
+        {q.status === 'draft' && <button className="btn-icon" aria-label="Delete draft" onClick={() => setOpen('delete')}><Trash2 size={18} /></button>}
+        {!locked && <button className="btn-primary" disabled={f.processing} onClick={save}>Save</button>}</>}>
+      <Head title={q.id ? `Quotation ${q.label}` : 'New quotation'} />
+      {f.hasErrors && !Object.keys(f.errors)[0].startsWith('lines') && <Note tone="bad" className="mb-4">{Object.values(f.errors)[0] as string}</Note>}
+      {q.has_link && message && <Note className="mb-4">After you copy the link, <a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message)} target="_blank" rel="noopener">open WhatsApp with a ready message</a> and paste it. Or <a className="font-semibold underline" href={telLink(q.customer_phone ?? lead.phone)}>call the customer</a>.</Note>}
+      <div className="space-y-4">
+        <Card title="Customer and move"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Name" error={f.errors.customer_name}><Input {...bind('customer_name')} /></Field><Field label="Phone" error={f.errors.customer_phone}><Input {...bind('customer_phone')} /></Field><Field label="Email" error={f.errors.customer_email}><Input type="email" {...bind('customer_email')} /></Field><Field label="GSTIN, if a business" error={f.errors.customer_gstin}><Input maxLength={15} {...bind('customer_gstin')} onChange={e => { const g = e.target.value.toUpperCase(); f.setData((d: any) => ({ ...d, customer_gstin: g, ...(g.length === 15 && lookups.states[g.slice(0, 2)] ? { place_of_supply: g.slice(0, 2) } : {}) })) }} /></Field>
+          <Field label="Billing address" className="sm:col-span-2" error={f.errors.customer_address}><Input {...bind('customer_address')} /></Field>
+          <Field label="Place of supply" className="sm:col-span-2" hint="Business: its GST state. Others: the state where goods are picked up." error={f.errors.place_of_supply}><Select {...bind('place_of_supply')}>{Object.entries(lookups.states).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</Select></Field>
+          <Field label="Moving from" className="sm:col-span-2" error={f.errors.moving_from}><Input {...bind('moving_from')} /></Field><Field label="Moving to" className="sm:col-span-2" error={f.errors.moving_to}><Input {...bind('moving_to')} /></Field>
+          <Field label="Moving date" error={f.errors.move_date}><Input type="date" {...bind('move_date')} /></Field><Field label="Volume (CFT)" error={f.errors.total_cft}><Input inputMode="decimal" {...bind('total_cft')} /></Field><Field label="Quotation date" error={f.errors.issue_date}><Input type="date" {...bind('issue_date')} /></Field><Field label="Valid until" error={f.errors.valid_until}><Input type="date" {...bind('valid_until')} /></Field>
+        </div></Card>
+        <Card title="Price" actions={!locked && <button className="btn" onClick={() => setOpen('calc')}>Work out from rates</button>}>
+          <LineEditor lines={f.data.lines} rules={taxRules} discount={f.data.discount_paise} state={f.data.place_of_supply} errors={f.errors} locked={locked} saved={q} onLines={l => f.setData('lines', l)} onDiscount={d => f.setData('discount_paise', d)} />
+        </Card>
+        <Card title="Advance, notes and terms"><div className="grid gap-3 sm:grid-cols-2"><Field label="Advance to confirm the booking (₹)" error={f.errors.advance_paise}><Money disabled={locked} value={f.data.advance_paise} onChange={v => f.setData('advance_paise', v)} /></Field><Field label="Notes for the customer" error={f.errors.notes}><Input {...bind('notes')} /></Field><Field label="Terms" className="sm:col-span-2" error={f.errors.terms}><Area rows={5} {...bind('terms')} /></Field></div></Card>
+      </div>
+      {open === 'calc' && <Calculator start={{ cft: survey?.total_cft ?? f.data.total_cft ?? '', stair_floors: stairFloors, declared_value: (survey?.declared ?? 0) / 100 }} onClose={() => setOpen(null)} onUse={ls => { const keep = f.data.lines.filter((l: Line) => l.description.trim()); const rule = f.data.lines[0]?.tax_rule_id ?? firstRule; f.setData('lines', [...keep, ...ls.map(l => ({ ...l, tax_rule_id: rule }))]); setOpen(null) }} />}
+      {open === 'delete' && <Confirm title="Delete this draft?" text="The number is not used again." action="Delete draft" onClose={() => setOpen(null)} onYes={() => router.delete(`/quotations/${q.id}`)} />}
+      {open === 'accept' && <Confirm bad={false} title="Has the customer accepted?" text={`This books the move${q.move_date ? ` for ${date(q.move_date)}` : ''} and starts a job. Use it when the customer agreed by phone or in person.`} action="Yes, accepted" onClose={() => setOpen(null)} onYes={() => { setOpen(null); act('accept') }} />}
+    </Page>
+  )
+}
+
+/** A new version or status starts from fresh saved data, never from what was typed before. */
+export default function Quotation(p: Parameters<typeof Edit>[0]) {
+  return <Edit key={`${p.quotation.id}-${p.quotation.status}`} {...p} />
+}

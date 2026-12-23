@@ -1,0 +1,9 @@
+[Unit]
+Description=Packo check that the newest backup can be restored
+After=mysql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/packo-restore --test
+Nice=10

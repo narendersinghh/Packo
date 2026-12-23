@@ -1,0 +1,93 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Every Monday, so that newly found security problems in packages show up.
+    - cron: '30 3 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Tests, build and package safety
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: tests-only
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -ptests-only" --health-interval=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: root
+      DB_PASSWORD: tests-only
+      PHP_BINARY: /usr/local/bin/php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the same PHP as the server
+        run: |
+          value() { grep -oP "^$1=\K\S+" deploy/setup.sh; }
+          curl -fsSL -o frankenphp "https://github.com/php/frankenphp/releases/download/v$(value FRANKENPHP_VERSION)/frankenphp-linux-x86_64"
+          curl -fsSL -o composer.phar "https://getcomposer.org/download/$(value COMPOSER_VERSION)/composer.phar"
+          printf '%s  frankenphp\n%s  composer.phar\n' "$(value FRANKENPHP_SHA)" "$(value COMPOSER_SHA)" | sha256sum -c
+          sudo install -m 755 frankenphp /usr/local/bin/frankenphp
+          printf '#!/bin/sh\nexec /usr/local/bin/frankenphp php-cli "$@"\n' | sudo tee /usr/local/bin/php > /dev/null
+          sudo chmod 755 /usr/local/bin/php
+      - run: /usr/local/bin/php composer.phar install --no-interaction --prefer-dist --no-progress
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Tests
+        run: |
+          cp .env.example .env
+          /usr/local/bin/php artisan key:generate -q
+          for n in '' 2 3 4 5 6 7 8 9; do mysql -h127.0.0.1 -uroot -ptests-only -e "CREATE DATABASE packo_test$n" 2>/dev/null; done
+          PHP=/usr/local/bin/php tests/run.sh
+      - name: Known security problems in packages
+        run: |
+          /usr/local/bin/php composer.phar audit
+          npm audit --audit-level=moderate
+
+  server:
+    name: Set up a real server, deploy, back up and restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make this machine look like a new server
+        run: |
+          sudo systemctl start mysql
+          sudo mysql -uroot -proot -e "ALTER USER root@localhost IDENTIFIED WITH auth_socket" 2>/dev/null
+          sudo install -d -m 700 /root/.ssh
+          ssh-keygen -q -t ed25519 -N '' -f key && sudo cp key.pub /root/.ssh/authorized_keys
+          git checkout -q -B release && sudo git clone -q --bare . /srv/packo-code.git
+          sudo git config --system --add safe.directory '*'
+      - name: Set up
+        run: sudo DOMAIN=packo.test REPO=/srv/packo-code.git BRANCH=release TLS_INTERNAL=1 bash deploy/setup.sh
+      - name: Deploy
+        run: sudo packo-deploy
+      - name: Check
+        run: sudo bash deploy/check.sh
+      - name: Everything again, to show that it is safe to repeat
+        run: |
+          sudo DOMAIN=packo.test REPO=/srv/packo-code.git BRANCH=release TLS_INTERNAL=1 bash deploy/setup.sh > /dev/null
+          sudo packo-deploy
+          sudo packo-deploy --back
+          sudo bash deploy/check.sh
+      - name: Logs
+        if: failure()
+        run: sudo journalctl -u packo-web -u mysql -u redis-server -n 80 --no-pager

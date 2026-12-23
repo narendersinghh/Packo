@@ -1,0 +1,10 @@
+[Unit]
+Description=Packo encrypted backup
+After=mysql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/packo-backup
+Nice=10
+IOSchedulingClass=idle
