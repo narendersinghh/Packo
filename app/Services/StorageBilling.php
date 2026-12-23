@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Branch;
 use App\Models\Invoice;
 use App\Models\StorageBill;
 use App\Models\StoredGoods;
 use App\Models\Task;
+use App\Support\Seller;
 use App\Support\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -61,11 +63,12 @@ class StorageBilling
         $company = app(Tenant::class)->company();
         $lead = $goods->lead()->withTrashed()->first();
         $quotation = $goods->move->quotation;
+        $branch = $quotation->branch_id ?? $goods->move->branch_id ?? $lead->branch_id;
         $invoice = Invoice::create([
             'lead_id' => $goods->lead_id, 'move_id' => $goods->move_id, 'issue_date' => today(), 'due_date' => today()->addDays((int) $company->setting('invoice_due_days')),
             'customer_name' => $quotation->customer_name ?? $lead->name, 'customer_phone' => $quotation->customer_phone ?? $lead->phone, 'customer_email' => $quotation->customer_email ?? $lead->email,
             'customer_address' => $quotation->customer_address ?? $lead->address('pickup'), 'customer_gstin' => $quotation?->customer_gstin,
-            'place_of_supply' => $quotation->place_of_supply ?? $lead->pickup_state ?? $company->state_code ?? '07', 'terms' => $company->setting('invoice_terms'), 'created_by' => auth()->id(),
+            'place_of_supply' => $quotation->place_of_supply ?? $lead->pickup_state ?? Seller::of($branch ? Branch::find($branch) : null)['state_code'] ?? '07', 'branch_id' => $branch, 'terms' => $company->setting('invoice_terms'), 'created_by' => auth()->id(),
         ]);
         // No tax rule yet. An invoice without one cannot be issued, so a person has to choose.
         $invoice->setLines([['description' => 'Storage of household goods, '.$bill->period_from->format('d M Y').' to '.$bill->period_to->format('d M Y'), 'qty' => 1, 'unit' => 'month', 'rate_paise' => $bill->amount_paise,

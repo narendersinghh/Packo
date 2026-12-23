@@ -133,7 +133,8 @@ class LeadCapture
         $lost = $lead->stage->kind === 'lost';
         $lead->log('enquiry', 'Enquired again. '.self::text($row, $fields, $extra));
         // New answers fill the gaps. For a lost lead they replace the old move, because this is a new plan.
-        $fresh = array_filter(array_diff_key($fields, ['name' => 1, 'phone' => 1, 'requirements' => 1, 'custom' => 1]), fn ($v, $k) => $lost || blank($lead->{$k}), ARRAY_FILTER_USE_BOTH);
+        // Anyone can type a phone number, so an email from here never becomes the address that quotations and invoices go to.
+        $fresh = array_filter(array_diff_key($fields, ['name' => 1, 'phone' => 1, 'email' => 1, 'requirements' => 1, 'custom' => 1]), fn ($v, $k) => $lost || blank($lead->{$k}), ARRAY_FILTER_USE_BOTH);
         if (isset($fields['custom'])) {
             $fresh['custom'] = $lost ? $fields['custom'] + ($lead->custom ?? []) : array_filter($lead->custom ?? [], filled(...)) + $fields['custom'];
         }

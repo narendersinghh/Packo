@@ -49,8 +49,8 @@ class LogController extends Controller
 
     public function solve(Request $request, int $error): RedirectResponse
     {
-        $solved = $request->validate(['solved' => 'required|boolean'])['solved'];
         $entry = ErrorLog::mine()->findOrFail($error);
+        $solved = $request->validate(['solved' => 'required|boolean'])['solved'];
         $entry->update(['solved_at' => $solved ? now() : null, 'solved_by' => $solved ? auth()->id() : null, 'came_back' => false]);
         AuditLog::record($solved ? 'marked error solved' : 'reopened error', null, null, mb_substr($entry->message, 0, 200));
 

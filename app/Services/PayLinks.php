@@ -6,6 +6,7 @@ use App\Connections\Razorpay;
 use App\Models\Connection;
 use App\Models\Invoice;
 use App\Models\Lead;
+use App\Models\Move;
 use App\Models\OnlinePayment;
 use App\Models\OnlineRefund;
 use App\Models\PayLink;
@@ -131,6 +132,12 @@ class PayLinks
 
     private static function advanceDue(Quotation $quotation): int
     {
+        // Nobody should pay for a job that was cancelled, unless it was booked again.
+        $jobs = Move::where('lead_id', $quotation->lead_id)->where(fn ($q) => $q->where('quotation_id', $quotation->id)->orWhereNull('quotation_id'))->pluck('status');
+        if ($jobs->isNotEmpty() && $jobs->every(fn ($s) => $s === 'cancelled')) {
+            return 0;
+        }
+
         return max(0, $quotation->advance_paise - max(0, Billing::unallocated($quotation->lead_id)));
     }
 
@@ -328,7 +335,8 @@ class PayLinks
             $lead = Lead::withTrashed()->lockForUpdate()->findOrFail($refund->lead_id);
             $refund = OnlineRefund::lockForUpdate()->findOrFail($refund->id);
             $online = $refund->online()->with('link')->first();
-            if ($refund->status !== 'processed' || $refund->payment_id || $online->link->test || Billing::unallocated($lead->id) < $refund->amount_paise) {
+            // A receipt that staff cancelled is no longer in the books, so its refund must not take other money of the customer.
+            if ($refund->status !== 'processed' || $refund->payment_id || $online->link->test || $online->payment?->voided_at || Billing::unallocated($lead->id) < $refund->amount_paise) {
                 return false;
             }
             $payment = Billing::receive($lead, ['kind' => 'refund', 'amount_paise' => $refund->amount_paise, 'mode' => $online->payment?->mode ?? 'bank', 'reference' => $refund->provider_id,
