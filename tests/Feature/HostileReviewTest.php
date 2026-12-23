@@ -8,10 +8,12 @@ use App\Models\HookEvent;
 use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\LostReason;
+use App\Models\StoredGoods;
 use App\Services\LeadCapture;
 use App\Services\Leads;
 use App\Services\PayLinks;
 use App\Services\StorageBilling;
+use App\Support\Tenant;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -120,5 +122,27 @@ class HostileReviewTest extends TestCase
         $this->put('/settings/options', ['invoice_prefix' => 'DEL'])->assertSessionHasErrors('invoice_prefix');
         $this->put('/settings/options', ['credit_note_prefix' => 'DELC'])->assertSessionHasErrors('credit_note_prefix');
         $this->put('/settings/options', ['invoice_prefix' => 'HO'])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_draft_with_the_tax_of_the_old_state_of_the_company_is_not_issued(): void
+    {
+        $lead = $this->lead();
+        $this->post("/leads/{$lead->id}/quotations", $this->document());
+        $this->post('/quotations/'.$lead->quotations()->value('id').'/accept');
+        $this->post("/leads/{$lead->id}/invoices");
+        $invoice = $lead->invoices()->sole();
+        app(Tenant::class)->company()->update(['state_code' => '07', 'gstin' => '07AAAAA0000A1Z3']);
+        $this->post("/invoices/{$invoice->id}/issue")->assertSessionHasErrors('status');
+        $this->assertSame('draft', $invoice->fresh()->status);
+    }
+
+    public function test_a_lower_storage_price_does_not_reach_months_that_already_started(): void
+    {
+        $lead = $this->lead();
+        $this->post("/leads/{$lead->id}/jobs");
+        $goods = StoredGoods::create(['lead_id' => $lead->id, 'move_id' => $lead->moves()->value('id'), 'location' => 'Rack', 'packages' => 10, 'packages_left' => 10, 'started_on' => today()->subDays(3), 'first_bill_on' => today()->subDays(3), 'next_bill_on' => today()->subDays(3), 'monthly_paise' => 300000]);
+        $this->post("/stored-goods/{$goods->id}/release", ['packages' => 5, 'released_on' => today()->toDateString(), 'released_to' => 'Asha', 'monthly_paise' => 100000])->assertSessionHasNoErrors();
+        StorageBilling::run();
+        $this->assertSame([300000, 100000], [Invoice::sole()->total_paise, $goods->fresh()->monthly_paise]);
     }
 }

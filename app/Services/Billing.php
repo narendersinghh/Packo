@@ -114,9 +114,9 @@ class Billing
             if (! $seller['gstin'] && $invoice->cgst_paise + $invoice->sgst_paise + $invoice->igst_paise > 0) {
                 self::fail('status', $branch ? "GST cannot be charged from {$branch->name} without its own GSTIN. Add it in Settings, Branches." : 'GST cannot be charged without a company GSTIN. Add it in Settings.');
             }
-            // The branch may have moved to another state since the draft was saved.
-            if ($branch && $invoice->type === 'invoice' && ($seller['state_code'] === $invoice->place_of_supply ? $invoice->igst_paise : $invoice->cgst_paise + $invoice->sgst_paise) > 0) {
-                self::fail('status', 'The state of this branch has changed since this draft was saved. Save the draft again, check the tax, then issue it.');
+            // The company or the branch may have moved to another state since the draft was saved.
+            if ($invoice->type === 'invoice' && ($seller['state_code'] === $invoice->place_of_supply ? $invoice->igst_paise : $invoice->cgst_paise + $invoice->sgst_paise) > 0) {
+                self::fail('status', 'The state of this '.($branch ? 'branch' : 'company').' has changed since this draft was saved. Save the draft again, check the tax, then issue it.');
             }
 
             if ($invoice->type === 'credit_note') {
