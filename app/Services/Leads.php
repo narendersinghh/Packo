@@ -34,6 +34,7 @@ class Leads
             if ($stage->id !== $lead->stage_id) {
                 self::moveTo($lead, $stage, $data['lost_reason_id'] ?? null);
             }
+            Automations::fire('lead_created', $lead, ['key' => "lead:{$lead->id}"]);
 
             return $lead;
         });
@@ -78,8 +79,9 @@ class Leads
                 'closed_at' => in_array($stage->kind, ['won', 'lost'], true) ? now() : null,
             ]);
             $lead->unsetRelation('stage');
-            LeadStageChange::create(['lead_id' => $lead->id, 'from_stage_id' => $from, 'to_stage_id' => $stage->id, 'user_id' => auth()->id()]);
+            $change = LeadStageChange::create(['lead_id' => $lead->id, 'from_stage_id' => $from, 'to_stage_id' => $stage->id, 'user_id' => auth()->id()]);
             $lead->log('stage', 'Moved to '.$stage->name.($stage->kind === 'lost' ? ': '.$lead->lostReason?->name : ''));
+            Automations::fire('stage_changed', $lead, ['key' => "stage:{$change->id}", 'stage_id' => $stage->id]);
         });
     }
 

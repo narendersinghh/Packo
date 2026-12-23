@@ -9,6 +9,7 @@ use App\Models\Lead;
 use App\Models\SavedView;
 use App\Models\Source;
 use App\Models\Stage;
+use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\Leads;
 use App\Support\Slots;
@@ -330,7 +331,8 @@ class LeadController extends Controller
             $known[$key] = true;
             $source = $sources[mb_strtolower($clean['source'] ?? '')] ?? $data['source_id'] ?? null;
             unset($clean['source']);
-            Leads::create([...$clean, 'source_id' => $source, 'owner_id' => ($data['assign'] ?? true) ? null : $request->user()->id]);
+            // Old leads from a file must not all get a message at once.
+            Automations::quietly(fn () => Leads::create([...$clean, 'source_id' => $source, 'owner_id' => ($data['assign'] ?? true) ? null : $request->user()->id]));
             $result['added']++;
         }
         AuditLog::record('imported leads', null, null, "{$result['added']} added");

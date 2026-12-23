@@ -64,6 +64,7 @@ class Billing
                     'type' => 'Call', 'priority' => 'high', 'due_at' => now()->addHour(),
                 ]);
             }
+            Automations::fire('quotation_accepted', $lead, ['key' => "quotation:{$quotation->id}"]);
 
             return $move;
         });
@@ -178,6 +179,9 @@ class Billing
                 $invoice->refreshBalance();
             }
             $lead->log('payment', ($payment->kind === 'refund' ? 'Refunded ' : 'Received ').India::money($payment->amount_paise)." ({$payment->number})");
+            if ($payment->kind === 'receipt') {
+                Automations::fire('payment_received', $lead, ['key' => "payment:{$payment->id}"]);
+            }
 
             return $payment;
         });

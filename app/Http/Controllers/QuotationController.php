@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lead;
 use App\Models\Quotation;
 use App\Models\TaxRule;
+use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\Numbers;
 use App\Services\Pdf;
@@ -181,6 +182,7 @@ class QuotationController extends Controller
         $token = Str::random(48);
         $quotation->update(['token_hash' => hash('sha256', $token), 'status' => 'sent', 'sent_at' => now()]);
         $lead->log('quotation', "Customer link made for quotation {$quotation->label()}");
+        Automations::fire('quotation_sent', $lead, ['key' => "quotation:{$quotation->id}"]);
 
         return back()->with('link', route('quote.public', $token));
     }
