@@ -59,8 +59,13 @@ class WhatsAppApi
         return new WhatsAppError(mb_substr(self::reason($code, (string) ($e['error_data']['details'] ?? $e['message'] ?? $e['title'] ?? '')), 0, 500), $code, in_array($code, self::LATER, true));
     }
 
-    private static function http(Connection $c): PendingRequest
+    private static function http(Connection $c, string $path): PendingRequest
     {
+        // Ids come from settings and from incoming calls. One that is a whole address would send the token there, or call a server inside our network.
+        if (! preg_match('~^\w+(/[a-z_]+)?$~D', $path)) {
+            throw new WhatsAppError('An ID from Meta has signs that do not belong in it. Check the IDs on the Connections page.');
+        }
+
         // The proof shows that the request comes from the owner of the app, not from someone who copied the token.
         return Http::baseUrl(self::BASE)->withToken((string) $c->get('token'))->acceptJson()->connectTimeout(8)->timeout(20)
             ->withQueryParameters(['appsecret_proof' => hash_hmac('sha256', (string) $c->get('token'), (string) $c->get('app_secret'))]);
@@ -91,18 +96,19 @@ class WhatsAppApi
 
     public static function get(Connection $c, string $path, array $query = []): array
     {
-        return self::read(fn () => self::http($c)->get($path, $query));
+        return self::read(fn () => self::http($c, $path)->get($path, $query));
     }
 
     public static function post(Connection $c, string $path, array $data = []): array
     {
-        return self::read(fn () => self::http($c)->post($path, $data));
+        return self::read(fn () => self::http($c, $path)->post($path, $data));
     }
 
     /** Send a message and return WhatsApp's id for it. Our own id comes back in every delivery report. */
     public static function send(Connection $c, array $to, array $message, int $ourId): string
     {
-        $r = self::read(fn () => self::http($c)->post($c->get('phone_id').'/messages', ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', ...$to, ...$message, 'biz_opaque_callback_data' => (string) $ourId]), true);
+        $path = $c->get('phone_id').'/messages';
+        $r = self::read(fn () => self::http($c, $path)->post($path, ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', ...$to, ...$message, 'biz_opaque_callback_data' => (string) $ourId]), true);
 
         return $r['messages'][0]['id'] ?? throw new WhatsAppError('WhatsApp did not confirm this message. It may have arrived, so check with the customer before sending it again.', null, false, true);
     }
@@ -112,8 +118,9 @@ class WhatsAppApi
     {
         $r = self::read(function () use ($c, $path, $mime, $name) {
             $file = Storage::disk('local')->readStream($path) ?? throw new WhatsAppError('The file is no longer on the server. Add it again.');
+            $to = $c->get('phone_id').'/media';
 
-            return self::http($c)->timeout(45)->attach('file', $file, $name, ['Content-Type' => $mime])->post($c->get('phone_id').'/media', ['messaging_product' => 'whatsapp', 'type' => $mime]);
+            return self::http($c, $to)->timeout(45)->attach('file', $file, $name, ['Content-Type' => $mime])->post($to, ['messaging_product' => 'whatsapp', 'type' => $mime]);
         });
 
         return (string) ($r['id'] ?? throw new WhatsAppError('WhatsApp did not accept the file. Try again later.', null, true));

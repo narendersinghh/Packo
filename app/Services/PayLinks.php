@@ -6,6 +6,7 @@ use App\Connections\Razorpay;
 use App\Models\Connection;
 use App\Models\Invoice;
 use App\Models\Lead;
+use App\Models\Move;
 use App\Models\OnlinePayment;
 use App\Models\OnlineRefund;
 use App\Models\PayLink;
@@ -131,6 +132,12 @@ class PayLinks
 
     private static function advanceDue(Quotation $quotation): int
     {
+        // Nobody should pay for a job that was cancelled, unless it was booked again.
+        $jobs = Move::where('lead_id', $quotation->lead_id)->where(fn ($q) => $q->where('quotation_id', $quotation->id)->orWhereNull('quotation_id'))->pluck('status');
+        if ($jobs->isNotEmpty() && $jobs->every(fn ($s) => $s === 'cancelled')) {
+            return 0;
+        }
+
         return max(0, $quotation->advance_paise - max(0, Billing::unallocated($quotation->lead_id)));
     }
 

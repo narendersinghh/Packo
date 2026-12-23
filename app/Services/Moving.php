@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\CheckPayLinks;
 use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\Move;
@@ -35,6 +36,9 @@ class Moving
             $row->lead->log('job', "Job {$row->number}: ".str_replace('_', ' ', $status).($by ? " ({$by})" : ''));
             if ($done) {
                 Leads::reach($row->lead, 'won');
+            }
+            if ($status === 'cancelled') {
+                CheckPayLinks::dispatch($row->lead_id);
             }
             Automations::fire('job_status', $row->lead, ['key' => "job:{$row->id}:{$status}", 'status' => $status]);
         });

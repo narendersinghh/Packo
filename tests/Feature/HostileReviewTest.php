@@ -1,0 +1,99 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\Connection;
+use App\Models\HookEvent;
+use App\Models\Invoice;
+use App\Models\Lead;
+use App\Services\PayLinks;
+use App\Services\StorageBilling;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Problems found by trying to break the parts that were joined from separate branches. */
+class HostileReviewTest extends TestCase
+{
+    private int $made = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        Http::fake(fn (Request $r) => str_ends_with($r->url(), '/v1/payment_links')
+            ? Http::response(['id' => 'plink_'.++$this->made, 'order_id' => "order_{$this->made}", 'short_url' => "https://rzp.io/i/{$this->made}"])
+            : Http::response(['items' => [], 'status' => 'cancelled', 'error' => ['message' => 'inside']]));
+    }
+
+    private function razorpay(): Connection
+    {
+        return Connection::create(['provider' => 'razorpay', 'active' => true, 'config' => ['mode' => 'live', 'key_id' => 'rzp_live_abc', 'key_secret' => 'x', 'webhook_secret' => 'y']]);
+    }
+
+    public function test_an_id_that_is_an_address_never_makes_the_server_call_it(): void
+    {
+        $ids = ['http://169.254.169.254/latest', 'https://inside.example', '//inside.example', '../me', '111?fields=x', '111#'];
+        foreach ($ids as $id) {
+            $this->post('/connections/whats-app', ['active' => true, 'config' => ['token' => 'tok', 'phone_id' => $id, 'business_id' => $id, 'app_secret' => 'shh', 'verify_token' => 'w']])->assertSessionHas('error');
+            $this->post('/campaigns/templates/sync');
+        }
+        Connection::for('whats-app')->update(['config' => ['token' => 'tok', 'phone_id' => '111', 'business_id' => '222', 'app_secret' => 'shh', 'verify_token' => 'w']]);
+        // Whoever knows the app secret can sign a call, so the id of a file is not to be trusted either.
+        $c = Connection::for('whats-app');
+        foreach ($ids as $i => $id) {
+            $body = json_encode(['object' => 'whatsapp_business_account', 'entry' => [['id' => '222', 'changes' => [['field' => 'messages', 'value' => ['metadata' => ['phone_number_id' => '111'], 'contacts' => [['wa_id' => '919000000001']],
+                'messages' => [['from' => '919000000001', 'id' => "wamid.{$i}", 'timestamp' => (string) now()->timestamp, 'type' => 'image', 'image' => ['id' => $id, 'mime_type' => 'image/jpeg']]]]]]]]]);
+            $this->call('POST', parse_url($c->hookUrl(), PHP_URL_PATH), server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'shh')], content: $body)->assertOk();
+        }
+        $bad = Http::recorded(fn (Request $r) => ! preg_match('~^https://graph\.facebook\.com/v27\.0/(111|222)(/[a-z_]+)?\?~', $r->url()));
+        $this->assertSame([], $bad->map(fn ($pair) => $pair[0]->url())->all());
+    }
+
+    public function test_no_advance_is_asked_for_a_cancelled_job(): void
+    {
+        $this->razorpay();
+        $lead = $this->lead();
+        $this->post("/leads/{$lead->id}/quotations", $this->document(['advance_paise' => 200000]))->assertSessionHasNoErrors();
+        $quotation = $lead->quotations()->sole();
+        $this->post("/quotations/{$quotation->id}/accept");
+        $this->assertSame(200000, PayLinks::due($quotation->fresh())[0]);
+        $link = PayLinks::create($lead, 200000, null, $quotation->fresh());
+
+        $this->post("/jobs/{$lead->moves()->value('id')}/status", ['status' => 'cancelled'])->assertSessionHasNoErrors();
+        $this->assertSame([0, null], PayLinks::due($quotation->fresh()));
+        $this->assertSame('cancelled', $link->fresh()->status);
+
+        // Booked again without a new quotation: the advance counts again.
+        $this->post("/leads/{$lead->id}/jobs");
+        $this->assertSame(200000, PayLinks::due($quotation->fresh())[0]);
+    }
+
+    public function test_storage_is_billed_by_the_branch_of_the_job(): void
+    {
+        $this->post('/branches', ['name' => 'Delhi', 'address' => 'Delhi office road', 'state_code' => '07', 'gstin' => '07AAAAA0000A1Z3', 'invoice_prefix' => 'DEL', 'credit_note_prefix' => 'DELC'])->assertSessionHasNoErrors();
+        $branch = Branch::sole();
+        $lead = $this->lead(['branch_id' => $branch->id, 'pickup_state' => null]);
+        $this->post("/leads/{$lead->id}/jobs");
+        $move = $lead->moves()->sole();
+        $this->assertSame($branch->id, $move->branch_id);
+        $this->post("/jobs/{$move->id}/stored-goods", ['location' => 'Rack 4', 'packages' => 20, 'started_on' => today()->toDateString(), 'first_bill_on' => today()->toDateString(), 'monthly_paise' => 300000])->assertSessionHasNoErrors();
+        StorageBilling::run();
+        $invoice = Invoice::sole();
+        $this->assertSame([$branch->id, '07'], [$invoice->branch_id, $invoice->place_of_supply]);
+    }
+
+    public function test_an_event_that_was_saved_but_never_handled_is_picked_up(): void
+    {
+        $c = Connection::create(['provider' => 'google-ads', 'active' => true, 'config' => ['key' => 'k']]);
+        // The program stopped after saving the event and before queueing its work. Google sends it again, which is taken for a repeat.
+        $event = fn (string $id) => HookEvent::create(['connection_id' => $c->id, 'event_id' => $id, 'payload' => ['lead_id' => $id, 'google_key' => 'k', 'user_column_data' => [['column_id' => 'FULL_NAME', 'string_value' => 'Ravi'], ['column_id' => 'PHONE_NUMBER', 'string_value' => '+919876500001']]]]);
+        $event('old')->forceFill(['created_at' => now()->subHour()])->saveQuietly();
+        $new = $event('new');
+        $this->artisan('schedule:test', ['--name' => 'lost-events'])->assertSuccessful();
+        $this->on($this->admin);
+        $this->assertSame(['done', 'new'], [HookEvent::where('event_id', 'old')->value('status'), $new->fresh()->status ?? 'new']);
+        $this->assertSame('9876500001', Lead::sole()->phone);
+    }
+}
