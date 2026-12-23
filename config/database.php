@@ -55,6 +55,8 @@ return [
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            // Indian time, whatever the server's own clock is set to. Without this, times shift when the data moves to a server in another zone.
+            'timezone' => env('DB_TIMEZONE', '+05:30'),
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,

@@ -11,6 +11,12 @@ use Illuminate\Validation\Rules\Exists;
 
 abstract class Controller
 {
+    /** Days people really mean. A year typed with two digits arrives as the year 26, not 2026. */
+    public const DAY = 'after_or_equal:2000-01-01|before:2100-01-01';
+
+    /** The same for moments, which the database keeps only until January 2038. */
+    public const MOMENT = 'after_or_equal:2000-01-01|before:2038-01-01';
+
     /** The id must exist inside the current company. */
     protected function own(string $table): Exists
     {

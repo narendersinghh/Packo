@@ -8,6 +8,7 @@ use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /** The only pages a customer can open. The private link decides which quotation and company they see. */
@@ -26,8 +27,9 @@ class PublicQuotationController extends Controller
     public function show(Request $request, string $token): View
     {
         $quotation = $this->find($token);
-        // Staff checking the link should not count as the customer reading it.
-        if (! $quotation->viewed_at && ! $request->user()) {
+        // Staff checking the link, and message apps that make a preview of it, do not count as the customer reading it.
+        $preview = $request->isMethod('HEAD') || preg_match('/bot|crawl|spider|preview|externalhit|^whatsapp/i', (string) $request->userAgent());
+        if (! $quotation->viewed_at && ! $request->user() && ! $preview) {
             $quotation->update(['viewed_at' => now()]);
             $quotation->lead?->log('quotation', "Customer opened quotation {$quotation->label()}");
         }
@@ -52,9 +54,12 @@ class PublicQuotationController extends Controller
     {
         $data = $request->validate(['reason' => 'nullable|string|max:300']);
         $quotation = $this->find($token);
-        abort_unless($quotation->status === 'sent', 409);
-        $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => 'Customer', 'decided_ip' => $request->ip()]);
-        $quotation->lead?->log('quotation', "Customer declined quotation {$quotation->label()}".(! empty($data['reason']) ? ': '.$data['reason'] : ''));
+        DB::transaction(function () use ($quotation, $data, $request) {
+            $quotation = Quotation::lockForUpdate()->findOrFail($quotation->id);
+            abort_unless($quotation->status === 'sent', 409);
+            $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => 'Customer', 'decided_ip' => $request->ip()]);
+            $quotation->lead?->log('quotation', "Customer declined quotation {$quotation->label()}".(! empty($data['reason']) ? ': '.$data['reason'] : ''));
+        });
 
         return redirect()->route('quote.public', $token);
     }

@@ -27,15 +27,15 @@ class QuotationController extends Controller
     public static function documentRules(): array
     {
         return [
-            'issue_date' => 'required|date', 'customer_name' => 'required|string|max:120', 'customer_phone' => 'nullable|string|max:20', 'customer_email' => 'nullable|email|max:255',
+            'issue_date' => 'required|date|'.self::DAY, 'customer_name' => 'required|string|max:120', 'customer_phone' => 'nullable|string|max:20', 'customer_email' => 'nullable|email|max:255',
             'customer_address' => 'nullable|string|max:500', 'customer_gstin' => ['nullable', 'regex:'.India::GSTIN], 'place_of_supply' => ['required', Rule::in(array_keys(India::STATES))],
             'discount_paise' => 'required|integer|min:0|max:99999999999', 'terms' => 'nullable|string|max:8000',
-            'lines' => 'required|array|min:1|max:60', 'lines.*.description' => 'required|string|max:300', 'lines.*.qty' => 'required|numeric|between:0.01,999999',
+            'lines' => 'required|array|min:1|max:60', 'lines.*.description' => 'required|string|max:300', 'lines.*.qty' => 'required|numeric|decimal:0,2|between:0.01,999999',
             'lines.*.unit' => 'nullable|string|max:20', 'lines.*.rate_paise' => 'required|integer|min:0|max:9999999999', 'lines.*.tax_rule_id' => 'required|integer',
         ];
     }
 
-    public const MESSAGES = ['customer_gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.', 'lines.required' => 'Add at least one line.',
+    public const MESSAGES = ['customer_gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.', 'lines.required' => 'Add at least one line.', 'lines.*.qty.decimal' => 'Use at most two digits after the point in a quantity.',
         'lines.*.description.required' => 'Every line needs a description.', 'lines.*.tax_rule_id.required' => 'Choose a tax rule for every line.'];
 
     public static function taxRules(): array
@@ -45,15 +45,15 @@ class QuotationController extends Controller
 
     private function rules(): array
     {
-        return [...self::documentRules(), 'valid_until' => 'required|date|after_or_equal:issue_date', 'moving_from' => 'nullable|string|max:400', 'moving_to' => 'nullable|string|max:400',
-            'move_date' => 'nullable|date', 'total_cft' => 'nullable|numeric|between:0,99999', 'advance_paise' => 'nullable|integer|min:0|max:99999999999',
+        return [...self::documentRules(), 'valid_until' => 'required|date|after_or_equal:issue_date|'.self::DAY, 'moving_from' => 'nullable|string|max:400', 'moving_to' => 'nullable|string|max:400',
+            'move_date' => 'nullable|date|'.self::DAY, 'total_cft' => 'nullable|numeric|between:0,99999', 'advance_paise' => 'nullable|integer|min:0|max:99999999999',
             'notes' => 'nullable|string|max:3000', 'survey_id' => ['nullable', $this->own('surveys')]];
     }
 
     public function index(Request $request): Response
     {
         $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(['draft', 'sent', 'accepted', 'rejected', 'superseded', 'expired'])]]);
-        $page = $this->visible(Quotation::query())->with('lead:id,name,owner_id')
+        $page = $this->visible(Quotation::query())->has('lead')->with('lead:id,name,owner_id')
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('customer_name', 'like', $this->like($v))->orWhere('number', 'like', $this->like($v))))
             ->when($f['status'] ?? null, fn ($q, $v) => $v === 'expired'
                 ? $q->whereIn('status', ['draft', 'sent'])->where('valid_until', '<', today()) : $q->where('status', $v)->when(in_array($v, ['draft', 'sent'], true), fn ($q) => $q->where('valid_until', '>=', today())))
@@ -83,9 +83,22 @@ class QuotationController extends Controller
         ]);
     }
 
+    /** Lock the quotation and look at its status again, so that two people cannot act on it at once. */
+    private function locked(Quotation $quotation, array $statuses, string $message): Quotation
+    {
+        Lead::lockForUpdate()->findOrFail($quotation->lead_id);
+        $quotation = Quotation::lockForUpdate()->findOrFail($quotation->id);
+        abort_unless(in_array($quotation->status, $statuses, true), 409, $message);
+
+        return $quotation;
+    }
+
     private function save(Quotation $quotation, array $data): Quotation
     {
         return DB::transaction(function () use ($quotation, $data) {
+            if ($quotation->exists) {
+                $quotation = $this->locked($quotation, ['draft'], 'Only a draft can be changed. Make a new version instead.');
+            }
             $lines = Billing::withTax($data['lines'], $data['issue_date']);
             $discount = $data['discount_paise'];
             unset($data['lines'], $data['discount_paise']);
@@ -136,8 +149,8 @@ class QuotationController extends Controller
     public function destroy(Quotation $quotation): RedirectResponse
     {
         $lead = $this->allow($quotation->lead);
-        abort_unless($quotation->status === 'draft', 409, 'Only a draft can be deleted.');
         DB::transaction(function () use ($quotation) {
+            $quotation = $this->locked($quotation, ['draft'], 'Only a draft can be deleted.');
             $quotation->lines()->delete();
             $quotation->delete();
         });
@@ -149,10 +162,16 @@ class QuotationController extends Controller
     public function revise(Quotation $quotation): RedirectResponse
     {
         $this->allow($quotation->lead);
-        abort_if($quotation->status === 'accepted', 409, 'An accepted quotation cannot be changed.');
         $copy = DB::transaction(function () use ($quotation) {
             $company = app(Tenant::class)->company();
-            Quotation::lockForUpdate()->findOrFail($quotation->id);
+            $quotation = $this->locked($quotation, ['draft', 'sent', 'rejected', 'superseded'], 'An accepted quotation cannot be changed.');
+            $versions = fn () => Quotation::where('number', $quotation->number)->whereKeyNot($quotation->id);
+            abort_if($versions()->where('status', 'accepted')->exists(), 409, 'Another version of this quotation is accepted, so it cannot be changed.');
+            // Pressed twice: the new version is already there.
+            if ($quotation->status === 'superseded' && $draft = $versions()->where('status', 'draft')->where('version', '>', $quotation->version)->latest('version')->first()) {
+                return $draft;
+            }
+            $versions()->where('status', 'sent')->update(['status' => 'superseded', 'token_hash' => null]);
             $copy = $quotation->replicate(['token_hash', 'sent_at', 'viewed_at', 'decided_at', 'decided_by', 'decided_ip']);
             $copy->fill(['status' => 'draft', 'version' => Quotation::where('number', $quotation->number)->max('version') + 1, 'created_by' => auth()->id(),
                 'issue_date' => today(), 'valid_until' => today()->addDays((int) $company->setting('quotation_valid_days'))])->save();
@@ -177,10 +196,13 @@ class QuotationController extends Controller
     public function link(Quotation $quotation): RedirectResponse
     {
         $lead = $this->allow($quotation->lead);
-        abort_unless(in_array($quotation->status, ['draft', 'sent'], true) && ! $quotation->isExpired(), 409, 'This quotation is closed or past its valid date.');
         $token = Str::random(48);
-        $quotation->update(['token_hash' => hash('sha256', $token), 'status' => 'sent', 'sent_at' => now()]);
-        $lead->log('quotation', "Customer link made for quotation {$quotation->label()}");
+        DB::transaction(function () use ($quotation, $lead, $token) {
+            $quotation = $this->locked($quotation, ['draft', 'sent'], 'This quotation is closed or past its valid date.');
+            abort_if($quotation->isExpired(), 409, 'This quotation is closed or past its valid date.');
+            $quotation->update(['token_hash' => hash('sha256', $token), 'status' => 'sent', 'sent_at' => now()]);
+            $lead->log('quotation', "Customer link made for quotation {$quotation->label()}");
+        });
 
         return back()->with('link', route('quote.public', $token));
     }
@@ -196,9 +218,11 @@ class QuotationController extends Controller
     public function reject(Quotation $quotation): RedirectResponse
     {
         $lead = $this->allow($quotation->lead);
-        abort_unless(in_array($quotation->status, ['draft', 'sent'], true), 409);
-        $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => auth()->user()->name, 'token_hash' => null]);
-        $lead->log('quotation', "Quotation {$quotation->label()} marked as rejected");
+        DB::transaction(function () use ($quotation, $lead) {
+            $quotation = $this->locked($quotation, ['draft', 'sent'], 'This quotation is already closed.');
+            $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => auth()->user()->name, 'token_hash' => null]);
+            $lead->log('quotation', "Quotation {$quotation->label()} marked as rejected");
+        });
 
         return back();
     }
