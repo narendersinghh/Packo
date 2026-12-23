@@ -8,6 +8,7 @@ use App\Models\Source;
 use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /** Small lists used by almost every screen, cached per company and cleared when any of them changes. */
 class Lookups
@@ -35,6 +36,8 @@ class Lookups
     {
         if ($companyId) {
             Cache::forget(self::key($companyId));
+            // Once more when the change is really saved: until then, another request would keep the old list again.
+            DB::afterCommit(fn () => Cache::forget(self::key($companyId)));
         }
     }
 }

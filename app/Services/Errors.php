@@ -83,7 +83,7 @@ class Errors
         $text = str_replace(base_path().'/', '', mb_scrub($text));
 
         return preg_replace(
-            ["/(entry|value:?|for value) '.*?'( for (key|column)|$)/iu", '/[\w.+-]+@[\w-]+\.[\w.-]+/u', '/(?<![\w.])\+?\d[\d -]{7,}\d(?![\w.])/', '/(?<![\w\\\\])(?=[A-Za-z]*\d)[A-Za-z0-9]{32,}(?!\w)/', '~(q|reset-password)/[A-Za-z0-9]{20,}~'],
+            ["/(entry|value:?|for value) '.*?'( for (key|column)|$)/iu", '/[\w.+-]+@[\w-]+\.[\w.-]+/u', '/(?<!\w|\d\.)\+?\d[\d -]{7,}\d(?!\w|\.\d)/', '/(?<![\w\\\\])(?=[A-Za-z]*\d)[A-Za-z0-9]{32,}(?!\w)/', '~(q|reset-password|hooks/[a-z0-9-]+)/[A-Za-z0-9]{20,}~'],
             ["$1 '(hidden)'$2", '(email)', '(number)', '(code)', '$1/(code)'], $text) ?? '';
     }
 
