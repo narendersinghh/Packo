@@ -97,7 +97,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       {menu && <button aria-label="Close menu" className="fixed inset-0 z-30 bg-black/45 lg:hidden" onClick={() => setMenu(false)} />}
       <aside className={cx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:visible lg:translate-x-0', menu ? 'visible' : 'invisible -translate-x-full')}>
         <Link href="/" className="flex items-center gap-2.5 px-4 py-4 text-lg font-bold"><img src="/icon.svg" alt="" width={30} height={30} /> Packo</Link>
-        <p className="truncate px-4 pb-2 text-sm text-muted">{company.name}</p>
+        <p className="shrink-0 truncate px-4 pb-2 text-sm text-muted">{company.name}</p>
         <nav aria-label="Main" className="flex-1 px-2.5">
           {NAV.map(g => (
             <div key={g.group} className="mb-3"><p className="px-2.5 pb-1 text-sm text-muted">{g.group}</p>

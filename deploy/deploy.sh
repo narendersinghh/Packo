@@ -12,7 +12,7 @@ root=/srv/packo
 cd "$root"
 
 healthy() { for _ in $(seq 20); do curl -fsk -o /dev/null --max-time 5 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/up" && return 0; sleep 1; done; return 1; }
-switch() { ln -sfn "$1" current.new; mv -T current.new current; systemctl restart packo-web; }
+switch() { ln -sfn "$1" current.new; mv -T current.new current; systemctl restart packo-web || true; }
 
 if [ "${1:-}" = --back ]; then
   now=$(readlink -f current)
@@ -63,7 +63,7 @@ if healthy; then
   echo "Packo is running at https://$DOMAIN"
 else
   echo 'The new release does not answer.' >&2
-  journalctl -u packo-web -n 40 --no-pager >&2
+  journalctl -u packo-web -n 15 --no-pager >&2 || true
   [ -z "$old" ] || { switch "$old"; echo "Back on $(basename "$old")." >&2; }
   exit 1
 fi

@@ -8,7 +8,7 @@ Requires=mysql.service
 User=packo
 Group=packo
 Environment=PHPRC=/etc/packo-php.ini XDG_DATA_HOME=/srv/packo/shared/storage/caddy XDG_CONFIG_HOME=/srv/packo/shared/storage/caddy
-ExecStart=/opt/packo/frankenphp run --config /etc/packo-Caddyfile
+ExecStart=/opt/packo/frankenphp run --config /etc/packo-Caddyfile --adapter caddyfile
 Restart=always
 RestartSec=2
 LimitNOFILE=65536
