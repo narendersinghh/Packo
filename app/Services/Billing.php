@@ -131,7 +131,7 @@ class Billing
             }
             // The number and date are fixed together, so numbers stay in date order.
             $invoice->update(['status' => 'issued', 'issued_at' => now(), 'issue_date' => today(), 'balance_paise' => $invoice->type === 'invoice' ? $invoice->total_paise : 0,
-                'number' => Numbers::next($invoice->type, today(), $branch), 'seller' => $branch ? $seller : null]);
+                'number' => Numbers::next($invoice->type, today(), $branch), 'seller' => $seller]); // A copy, so a later change of address or GSTIN never alters this document.
             $label = $invoice->type === 'invoice' ? 'Invoice' : 'Credit note';
             $invoice->lead->log('invoice', "{$label} {$invoice->number} issued for ".India::money($invoice->total_paise));
 

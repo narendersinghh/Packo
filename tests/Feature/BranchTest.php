@@ -124,7 +124,10 @@ class BranchTest extends TestCase
         $invoice = $this->draft($lead);
         $this->assertSame([90000, 90000, 0], $this->tax($invoice));
         $this->post("/invoices/{$invoice->id}/issue")->assertSessionHasNoErrors();
-        $this->assertNull($invoice->fresh()->seller);
+        // An issued invoice keeps the details of its day, also without branches.
+        $was = $invoice->fresh()->issuer();
+        app(\App\Support\Tenant::class)->company()->update(['address' => 'A new office']);
+        $this->assertSame($was['address'], $invoice->fresh()->issuer()['address']);
         $this->assertSame('06AAAAA0000A1Z5', $invoice->fresh()->issuer()['gstin']);
         $this->get("/leads/{$lead->id}")->assertInertia(fn ($p) => $p->where('extras.Branch', null)->where('lookups.branches', []));
     }
