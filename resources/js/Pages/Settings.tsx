@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react'
+import { Head, Link, router, useForm } from '@inertiajs/react'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { cx, date, plain, today, useShared, type Stage } from '../lib'
@@ -36,11 +36,11 @@ function ListCard({ list, title, note, items, defs, label, blank, single }: { li
 
 function Company({ details }: { details: any }) {
   const { lookups } = useShared()
-  const f = useForm<Record<string, any>>({ ...Object.fromEntries(['name', 'legal_name', 'phone', 'email', 'website', 'address', 'state_code', 'gstin', 'pan'].map(k => [k, details[k] ?? ''])), bank: { holder: '', bank: '', account: '', ifsc: '', upi: '', ...details.bank }, logo: null })
+  const f = useForm<Record<string, any>>({ ...Object.fromEntries(['name', 'legal_name', 'phone', 'email', 'website', 'address', 'state_code', 'gstin', 'pan'].map(k => [k, details[k] ?? ''])), bank: { holder: '', bank: '', account: '', ifsc: '', upi: '', ...details.bank } })
   const box = (k: string, label: string, upper?: boolean) => <Field label={label} error={f.errors[k]}><Input value={f.data[k]} onChange={e => f.setData(k, upper ? e.target.value.toUpperCase() : e.target.value)} /></Field>
   return (
-    <form onSubmit={e => { e.preventDefault(); f.post('/settings/company', { ...opt, forceFormData: true, onSuccess: () => f.setData('logo', null) }) }} className="space-y-4">
-      <Card title="Company"><div className="grid gap-3 sm:grid-cols-2">{box('name', 'Name')}{box('legal_name', 'Legal name on documents')}{box('phone', 'Phone')}{box('email', 'Email')}{box('website', 'Website')}<Field label="Logo" hint={details.has_logo ? 'A logo is saved. Choose a file to replace it.' : 'JPG, PNG or WebP, up to 4 MB'} error={f.errors.logo}><Input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => f.setData('logo', e.target.files?.[0] ?? null)} /></Field>
+    <form onSubmit={e => { e.preventDefault(); f.post('/settings/company', opt) }} className="space-y-4">
+      <Card title="Company"><div className="grid gap-3 sm:grid-cols-2">{box('name', 'Name')}{box('legal_name', 'Legal name on documents')}{box('phone', 'Phone')}{box('email', 'Email')}{box('website', 'Website')}<p className="self-end pb-2 text-muted">Change your logo, colours and fonts on the <Link className="link" href="/design">Design page</Link>.</p>
         <Field label="Address" className="sm:col-span-2" error={f.errors.address}><Area rows={2} value={f.data.address} onChange={e => f.setData('address', e.target.value)} /></Field></div></Card>
       <Card title="Tax details"><div className="grid gap-3 sm:grid-cols-3"><Field label="State" error={f.errors.state_code}><Select value={f.data.state_code} onChange={e => f.setData('state_code', e.target.value)}><option value="">Choose</option>{Object.entries(lookups.states).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</Select></Field>{box('gstin', 'GSTIN', true)}{box('pan', 'PAN', true)}</div></Card>
       <Card title="Bank details on invoices"><div className="grid gap-3 sm:grid-cols-3">{([['holder', 'Account name'], ['bank', 'Bank'], ['account', 'Account number'], ['ifsc', 'IFSC'], ['upi', 'UPI ID']] as const).map(([k, l]) => <Field key={k} label={l}><Input autoComplete="off" value={f.data.bank[k] ?? ''} onChange={e => f.setData('bank', { ...f.data.bank, [k]: e.target.value })} /></Field>)}</div></Card>

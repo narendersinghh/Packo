@@ -11,6 +11,7 @@ A CRM for packers and movers in India: leads, follow-ups, surveys, quotations, j
 - **Jobs**: dates, vehicle and crew, packing list, LR
 - **Billing**: GST invoices, credit notes, advances, receipts, refunds, overdue list
 - **Reports**: calls and conversion by person, sources, lost reasons, money still to collect
+- **Design**: each company sets its name, logo, colours, fonts and corners, shown in the app, on the customer's quotation page and on PDFs. The Packo logo always stays
 - **Control**: admin, manager and sales roles, two-step login, audit log
 
 [PLAN.md](PLAN.md) has the full plan and what comes next.

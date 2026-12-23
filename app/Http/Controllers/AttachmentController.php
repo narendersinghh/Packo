@@ -34,11 +34,11 @@ class AttachmentController extends Controller
     }
 
     /** Redrawing the picture shrinks it and removes hidden data such as the GPS position. */
-    public static function cleanImage(UploadedFile $file, int $max = 2000): string
+    public static function cleanImage(UploadedFile $file, int $max = 2000, bool $png = false): string
     {
         [$w, $h] = @getimagesize($file->getRealPath()) ?: [0, 0];
         if (! $w || $w * $h > 60_000_000 || ! ($source = @imagecreatefromstring($file->getContent()))) {
-            throw ValidationException::withMessages(['files' => 'One of the pictures could not be read.']);
+            throw ValidationException::withMessages([$png ? 'logo' : 'files' => $png ? 'This picture could not be read. Try a PNG or JPG.' : 'One of the pictures could not be read.']);
         }
         $turn = match ((int) (@exif_read_data($file->getRealPath())['Orientation'] ?? 1)) {
             3 => 180, 6 => -90, 8 => 90, default => 0
@@ -50,10 +50,13 @@ class AttachmentController extends Controller
         $scale = min(1, $max / max($w, $h));
         [$nw, $nh] = [max(1, (int) ($w * $scale)), max(1, (int) ($h * $scale))];
         $target = imagecreatetruecolor($nw, $nh);
-        imagefill($target, 0, 0, imagecolorallocate($target, 255, 255, 255));
+        // A logo keeps its see-through background; photos get a white one and become small JPEGs.
+        imagealphablending($target, ! $png);
+        imagesavealpha($target, $png);
+        imagefill($target, 0, 0, $png ? imagecolorallocatealpha($target, 255, 255, 255, 127) : imagecolorallocate($target, 255, 255, 255));
         imagecopyresampled($target, $source, 0, 0, 0, 0, $nw, $nh, $w, $h);
         ob_start();
-        imagejpeg($target, null, 82);
+        $png ? imagepng($target, null, 9) : imagejpeg($target, null, 82);
 
         return ob_get_clean();
     }

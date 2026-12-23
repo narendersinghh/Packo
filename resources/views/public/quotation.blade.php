@@ -8,8 +8,9 @@
 @section('body')
 <main class="mx-auto max-w-2xl px-4 py-6 sm:py-10">
     <header class="flex flex-wrap items-start justify-between gap-3">
-        <div><p class="text-xl font-bold">{{ $company->name }}</p>
-            <p class="text-muted">{{ collect([$company->phone, $company->email])->filter()->join(' · ') }}</p></div>
+        <div>@if ($logo = App\Support\Brand::logoData($company))<img src="{{ $logo }}" alt="" class="mb-2 h-14 max-w-56 object-contain object-left">@endif
+            <p class="text-xl font-bold">{{ $company->name }}</p>
+            <p class="text-muted">{{ collect([$company->phone, $company->email])->filter()->join(', ') }}</p></div>
         <a class="btn" href="/q/{{ $token }}/pdf" target="_blank" rel="noopener">Open PDF</a>
     </header>
 
@@ -66,5 +67,6 @@
             </details>
         </section>
     @endif
+    <footer class="mt-8 flex items-center gap-3 border-t border-line pt-5 text-sm text-muted"><span>Sent with</span> @include('logo')</footer>
 </main>
 @endsection

@@ -1,2 +1,2 @@
-{ "name": "Packo CRM", "short_name": "Packo", "start_url": "/", "display": "standalone", "background_color": "#f3f6f6", "theme_color": "#0f766e",
+{ "name": "Packo CRM", "short_name": "Packo", "start_url": "/", "display": "standalone", "background_color": "#f8f4ee", "theme_color": "#4a2412",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

@@ -3,30 +3,63 @@
 @source '../js';
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  --c-page: #f2f5f5; --c-surface: #ffffff; --c-soft: #e9efef; --c-line: #d5dedf; --c-ink: #14252b; --c-muted: #53666d;
-  --c-brand: #0f766e; --c-brand-ink: #ffffff; --c-brand-soft: #d9efec; --c-brand-text: #0b625b;
-  --c-good: #15693a; --c-good-soft: #dcf3e3; --c-bad: #b3261e; --c-bad-soft: #fde7e5; --c-warn: #8a4b00; --c-warn-soft: #fdeccd; --c-info: #1d4f91; --c-info-soft: #e0ebf9;
+:root, .light {
+  --c-page: #f8f4ee; --c-surface: #ffffff; --c-soft: #f3ece2; --c-line: #e2d6c7; --c-ink: #2b1810; --c-muted: #6e584b;
+  --c-brand: #5a2d17; --c-brand-ink: #ffffff; --c-brand-soft: #f3e2d0; --c-brand-text: #6b3417;
+  --c-accent: #ffc21a; --c-accent-ink: #2b1810; --c-accent-soft: #ffedb8;
+  --c-good: #15693a; --c-good-soft: #dcf3e3; --c-bad: #b3261e; --c-bad-soft: #fde7e5; --c-warn: #8f4300; --c-warn-soft: #ffe3c4; --c-info: #1d4f91; --c-info-soft: #e0ebf9;
   color-scheme: light;
 }
 .dark {
-  --c-page: #0d1719; --c-surface: #142225; --c-soft: #1d2f33; --c-line: #2c4146; --c-ink: #e6eeef; --c-muted: #9cb0b5;
-  --c-brand: #2dbdae; --c-brand-ink: #04201d; --c-brand-soft: #143b38; --c-brand-text: #6fdccf;
-  --c-good: #7ddb9f; --c-good-soft: #143423; --c-bad: #ffa79f; --c-bad-soft: #45201d; --c-warn: #f6c270; --c-warn-soft: #3d2c10; --c-info: #a3c7f7; --c-info-soft: #1a3050;
+  --c-page: #17100c; --c-surface: #221812; --c-soft: #31241b; --c-line: #49382c; --c-ink: #f6ece1; --c-muted: #c3ad9c;
+  --c-brand: #ffc21a; --c-brand-ink: #2b1810; --c-brand-soft: #4b3516; --c-brand-text: #ffd263;
+  --c-accent: #ffc21a; --c-accent-ink: #2b1810; --c-accent-soft: #4b3516;
+  --c-good: #7ddb9f; --c-good-soft: #143423; --c-bad: #ffa79f; --c-bad-soft: #4d211d; --c-warn: #ffb877; --c-warn-soft: #4a2a0d; --c-info: #a3c7f7; --c-info-soft: #1c2f4b;
   color-scheme: dark;
 }
+/* A company's brand colour becomes every shade the screens need. Text on it turns black or white, whichever is easier to read. */
+@supports (color: oklch(from red l c h)) {
+  [data-brand] {
+    --c-brand: var(--brand); --c-brand-ink: oklch(from var(--brand) clamp(0.12, (0.6 - l) * 1000, 1) 0 0);
+    --c-brand-soft: color-mix(in oklab, var(--brand) 14%, white); --c-brand-text: oklch(from var(--brand) min(l, 0.44) c h);
+    --c-page: color-mix(in oklab, var(--brand) 3%, #f8f8f8); --c-soft: color-mix(in oklab, var(--brand) 6%, #f1f1f1); --c-line: color-mix(in oklab, var(--brand) 10%, #dedede);
+    --c-ink: oklch(from var(--brand) 0.23 min(c, 0.03) h); --c-muted: oklch(from var(--brand) 0.47 min(c, 0.025) h);
+  }
+  .dark[data-brand] {
+    --c-brand: oklch(from var(--brand) max(l, 0.7) min(c, 0.15) h); --c-brand-ink: oklch(from var(--brand) 0.16 min(c, 0.03) h);
+    --c-brand-soft: color-mix(in oklab, var(--brand) 32%, var(--c-surface)); --c-brand-text: oklch(from var(--brand) max(l, 0.83) min(c, 0.11) h);
+    --c-page: oklch(from var(--brand) 0.17 min(c, 0.018) h); --c-surface: oklch(from var(--brand) 0.215 min(c, 0.02) h); --c-soft: oklch(from var(--brand) 0.28 min(c, 0.025) h); --c-line: oklch(from var(--brand) 0.36 min(c, 0.025) h);
+    --c-ink: oklch(from var(--brand) 0.95 min(c, 0.01) h); --c-muted: oklch(from var(--brand) 0.76 min(c, 0.025) h);
+  }
+  [data-accent] { --c-accent: var(--accent); --c-accent-ink: oklch(from var(--accent) clamp(0.16, (0.6 - l) * 1000, 1) 0 0); --c-accent-soft: color-mix(in oklab, var(--accent) 28%, white); }
+  .dark[data-accent] { --c-accent-soft: color-mix(in oklab, var(--accent) 28%, var(--c-surface)); }
+  /* The side menu can have its own colour. Its parts then take their colours from it. */
+  [data-menu] .menu:not(.preview:not([data-menu]) .menu) {
+    --c-surface: var(--menu); --c-ink: oklch(from var(--menu) clamp(0.17, (0.62 - l) * 1000, 1) 0 0);
+    --c-muted: color-mix(in oklab, var(--c-ink) 78%, var(--menu)); --c-soft: color-mix(in oklab, var(--c-ink) 10%, var(--menu)); --c-line: color-mix(in oklab, var(--c-ink) 20%, var(--menu));
+    --c-accent-soft: color-mix(in oklab, var(--c-ink) 18%, var(--menu)); --c-brand-text: var(--c-ink);
+    color: var(--c-ink);
+  }
+}
+[data-corners='soft'] { --c-r-md: 0.375rem; --c-r-lg: 0.5rem; --c-r-xl: 0.75rem; --c-r-2xl: 1rem; }
+[data-corners='square'] { --c-r-md: 2px; --c-r-lg: 3px; --c-r-xl: 4px; --c-r-2xl: 6px; }
+[data-corners='round'] { --c-r-md: 9px; --c-r-lg: 14px; --c-r-xl: 20px; --c-r-2xl: 26px; }
+
 @theme inline {
   --color-page: var(--c-page); --color-surface: var(--c-surface); --color-soft: var(--c-soft); --color-line: var(--c-line); --color-ink: var(--c-ink); --color-muted: var(--c-muted);
   --color-brand: var(--c-brand); --color-brand-ink: var(--c-brand-ink); --color-brand-soft: var(--c-brand-soft); --color-brand-text: var(--c-brand-text);
+  --color-accent: var(--c-accent); --color-accent-ink: var(--c-accent-ink); --color-accent-soft: var(--c-accent-soft);
   --color-good: var(--c-good); --color-good-soft: var(--c-good-soft); --color-bad: var(--c-bad); --color-bad-soft: var(--c-bad-soft);
   --color-warn: var(--c-warn); --color-warn-soft: var(--c-warn-soft); --color-info: var(--c-info); --color-info-soft: var(--c-info-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  --font-sans: var(--c-font, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif);
+  --radius-md: var(--c-r-md, 0.375rem); --radius-lg: var(--c-r-lg, 0.5rem); --radius-xl: var(--c-r-xl, 0.75rem); --radius-2xl: var(--c-r-2xl, 1rem);
 }
 @layer base {
   body { @apply bg-page text-ink text-[0.9375rem] leading-normal antialiased; }
+  h1, h2, h3 { font-family: var(--c-heading, inherit); }
   button, summary, [role='button'] { @apply cursor-pointer; }
   button:disabled { @apply cursor-not-allowed opacity-55; }
-  :focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--c-brand-text); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }
 @layer base {
@@ -39,9 +72,12 @@
   .input:disabled { @apply bg-soft text-muted; }
   .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold whitespace-nowrap hover:bg-soft; }
   .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold whitespace-nowrap text-brand-ink hover:brightness-110; }
+  .btn-accent { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold whitespace-nowrap text-accent-ink hover:brightness-95; }
   .btn-bad { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-bad-soft px-4 py-2 text-sm font-semibold whitespace-nowrap text-bad hover:brightness-95; }
   .btn-icon { @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-soft hover:text-ink; }
   .link { @apply font-medium text-brand-text underline-offset-2 hover:underline; }
+  /* Packo's own name keeps its look whatever font a company picks. */
+  .packo-name { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
   .num { font-variant-numeric: tabular-nums; }
   .th { @apply px-3 py-2.5 text-left text-sm font-medium whitespace-nowrap text-muted; }
   .td { @apply px-3 py-2.5 align-middle; }

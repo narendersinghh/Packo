@@ -125,6 +125,8 @@ Route::middleware('auth')->group(function () {
             Route::delete('list/{list}/{id}', 'deleteItem');
             Route::get('logo', 'logo')->withoutMiddleware('can:admin');
         });
+        Route::get('design', [C\DesignController::class, 'show'])->middleware('can:admin');
+        Route::post('design', [C\DesignController::class, 'save'])->middleware('can:admin');
         Route::get('audit', [C\SettingsController::class, 'audit'])->middleware('can:admin');
     });
 });

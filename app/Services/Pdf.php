@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\Brand;
 use App\Support\Tenant;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 use Mpdf\Mpdf;
 
 class Pdf
@@ -16,8 +16,6 @@ class Pdf
         if (! is_dir($temp)) {
             mkdir($temp, 0700, true);
         }
-        $logo = $company->logo_path && Storage::disk('local')->exists($company->logo_path)
-            ? 'data:image/jpeg;base64,'.base64_encode(Storage::disk('local')->get($company->logo_path)) : null;
         $pdf = new Mpdf(['tempDir' => $temp, 'format' => 'A4', 'margin_left' => 12, 'margin_right' => 12, 'margin_top' => 12, 'margin_bottom' => 16,
             'default_font' => 'dejavusans', 'default_font_size' => 9, 'autoScriptToLang' => true, 'autoLangToFont' => true]);
         $pdf->SetTitle($data['title'] ?? 'Document');
@@ -27,7 +25,7 @@ class Pdf
             $pdf->SetWatermarkText($data['watermark'], 0.08);
             $pdf->showWatermarkText = true;
         }
-        $pdf->WriteHTML(view($view, [...$data, 'company' => $company, 'logo' => $logo])->render());
+        $pdf->WriteHTML(view($view, [...$data, 'company' => $company, 'logo' => Brand::logoData($company), 'ink' => Brand::ink($company)])->render());
 
         return $pdf->Output('', 'S');
     }

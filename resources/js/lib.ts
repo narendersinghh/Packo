@@ -6,7 +6,7 @@ export interface Person extends Named { role: string; active: boolean }
 export interface Field { id: number; label: string; type: string; options: string[] | null; required: boolean; active?: boolean }
 export interface Shared {
   user: { id: number; name: string; email: string; role: string; available: boolean; manage: boolean; admin: boolean }
-  company: { name: string; state: string | null }
+  company: { name: string; state: string | null; theme: Theme }
   lookups: { stages: Stage[]; sources: Named[]; lostReasons: Named[]; fields: Field[]; users: Person[]; taskTypes: string[]; states: Record<string, string> }
   dueTasks: number
   flash: { success?: string; error?: string; link?: string }
@@ -95,3 +95,17 @@ export function preview(lines: Line[], rules: TaxRule[], discount: number, sameS
   })
   return { subtotal, discount: off, tax, total: Math.round((subtotal - off + tax) / 100) * 100 }
 }
+
+export interface Look { color: string | null; accent: string | null; menu: string | null; font: string; heading: string; corners: string; look: string }
+export interface Theme extends Look { fontCss: string; headingCss: string; webFonts: boolean; logo: string | null }
+
+/** Puts a company's look on the page, or on one element for a preview. */
+export function applyTheme(t: Pick<Theme, 'color' | 'accent' | 'menu' | 'corners' | 'fontCss' | 'headingCss'>, el: HTMLElement = document.documentElement) {
+  for (const [name, value] of [['brand', t.color], ['accent', t.accent], ['menu', t.menu]] as const) {
+    if (value) { el.setAttribute(`data-${name}`, ''); el.style.setProperty(`--${name}`, value) } else { el.removeAttribute(`data-${name}`); el.style.removeProperty(`--${name}`) }
+  }
+  el.setAttribute('data-corners', t.corners)
+  el.style.setProperty('--c-font', t.fontCss)
+  el.style.setProperty('--c-heading', t.headingCss)
+}
+export const loadFonts = () => import('../css/fonts.css')

@@ -32,7 +32,7 @@ class SettingsController extends Controller
 
         return Inertia::render('Settings', [
             'tab' => $request->string('tab')->value() ?: 'company',
-            'details' => [...$company->only('name', 'legal_name', 'phone', 'email', 'website', 'address', 'state_code', 'gstin', 'pan'), 'bank' => $company->bank_details ?? (object) [], 'has_logo' => (bool) $company->logo_path],
+            'details' => [...$company->only('name', 'legal_name', 'phone', 'email', 'website', 'address', 'state_code', 'gstin', 'pan'), 'bank' => $company->bank_details ?? (object) []],
             'settings' => $company->allSettings(),
             'fields' => CustomField::orderBy('position')->get(), 'items' => LibraryItem::orderBy('room')->orderBy('name')->get(), 'taxes' => TaxRule::orderBy('name')->get(),
         ]);
@@ -43,22 +43,14 @@ class SettingsController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:120', 'legal_name' => 'nullable|string|max:160', 'phone' => 'nullable|string|max:20', 'email' => 'nullable|email|max:255', 'website' => 'nullable|string|max:255', 'address' => 'nullable|string|max:600',
             'state_code' => ['nullable', Rule::in(array_keys(India::STATES))], 'gstin' => ['nullable', 'regex:'.India::GSTIN], 'pan' => ['nullable', 'regex:/^[A-Z]{5}[0-9]{4}[A-Z]$/'],
-            'bank' => 'array', 'bank.*' => 'nullable|string|max:120', 'logo' => 'nullable|file|max:4096|mimetypes:image/jpeg,image/png,image/webp',
+            'bank' => 'array', 'bank.*' => 'nullable|string|max:120',
         ], ['gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.', 'pan.regex' => 'This PAN does not look right.']);
         $company = app(Tenant::class)->company();
         if (! empty($data['gstin']) && ! empty($data['state_code']) && substr($data['gstin'], 0, 2) !== $data['state_code']) {
             return back()->withErrors(['gstin' => 'The first two digits of the GSTIN must match the state.']);
         }
-        if ($request->hasFile('logo')) {
-            $path = "companies/{$company->id}/logo-".time().'.jpg';
-            Storage::disk('local')->put($path, AttachmentController::cleanImage($request->file('logo'), 600));
-            if ($company->logo_path) {
-                Storage::disk('local')->delete($company->logo_path);
-            }
-            $data['logo_path'] = $path;
-        }
         $data['bank_details'] = collect($data['bank'] ?? [])->only('holder', 'account', 'ifsc', 'bank', 'upi')->filter()->all();
-        unset($data['bank'], $data['logo']);
+        unset($data['bank']);
         $company->update($data);
 
         return back()->with('success', 'Company details saved.');
@@ -172,7 +164,7 @@ class SettingsController extends Controller
         $path = app(Tenant::class)->company()->logo_path;
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->response($path, 'logo.jpg', ['Content-Type' => 'image/jpeg']);
+        return Storage::disk('local')->response($path, 'logo', ['Content-Type' => str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg']);
     }
 
     public function audit(Request $request): Response
