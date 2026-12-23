@@ -70,12 +70,14 @@ jobs:
           persist-credentials: false
       - name: Make this machine look like a new server
         run: |
-          sudo systemctl start mysql
-          sudo mysql -uroot -proot -e "ALTER USER root@localhost IDENTIFIED WITH auth_socket" 2>/dev/null
+          # GitHub's machine comes with MySQL set up its own way. A new server does not have it.
+          sudo systemctl stop mysql || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get purge -yq 'mysql-*' > /dev/null
+          sudo rm -rf /var/lib/mysql /etc/mysql /root/.my.cnf
+          sudo git config --system --add safe.directory '*'
           sudo install -d -m 700 /root/.ssh
           ssh-keygen -q -t ed25519 -N '' -f key && sudo cp key.pub /root/.ssh/authorized_keys
           git checkout -q -B release && sudo git clone -q --bare . /srv/packo-code.git
-          sudo git config --system --add safe.directory '*'
       - name: Set up
         run: sudo DOMAIN=packo.test REPO=/srv/packo-code.git BRANCH=release TLS_INTERNAL=1 bash deploy/setup.sh
       - name: Deploy

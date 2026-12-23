@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\NumberSequence;
 use App\Support\India;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\DB;
@@ -29,10 +28,9 @@ class Numbers
             throw new \LogicException('Document numbers must be taken inside a transaction.');
         }
         $company = app(Tenant::class)->company()->id;
-        DB::table('number_sequences')->insertOrIgnore(['company_id' => $company, 'kind' => $kind, 'period' => $period, 'last' => 0]);
-        $row = NumberSequence::where(['kind' => $kind, 'period' => $period])->lockForUpdate()->first();
-        $row->update(['last' => $row->last + 1]);
+        // One statement, so the row is locked for writing at once. Adding the row first and locking it after makes people wait for each other forever.
+        DB::statement('INSERT INTO number_sequences (company_id, kind, period, last) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE last = last + 1', [$company, $kind, $period]);
 
-        return $row->last;
+        return (int) DB::table('number_sequences')->where(['company_id' => $company, 'kind' => $kind, 'period' => $period])->value('last');
     }
 }

@@ -10,9 +10,10 @@ for f in tests/Feature/*Test.php; do
   DB_DATABASE="packo_test$([ $n = 1 ] || echo $n)" $php vendor/bin/phpunit "$f" > "$out/$name" 2>&1 & pids+=($!)
   n=$((n + 1))
 done
+names+=(race); DB_DATABASE=packo_test9 $php tests/race.php > "$out/race" 2>&1 & pids+=($!)
 failed=0
 for i in "${!pids[@]}"; do
-  if wait "${pids[$i]}"; then echo "ok      ${names[$i]}  $(grep -oE '\([0-9]+ tests?, [0-9]+ assertions\)' "$out/${names[$i]}")"
+  if wait "${pids[$i]}"; then echo "ok      ${names[$i]}  $(grep -oE '\([0-9]+ .*\)' "$out/${names[$i]}")"
   else failed=1; echo "FAILED  ${names[$i]}"; cat "$out/${names[$i]}"; fi
 done
 exit $failed
