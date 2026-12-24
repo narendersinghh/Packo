@@ -130,7 +130,7 @@ class AutomationRunner
                 }
                 if ($step['do'] === 'wait' && ! AutomationRunStep::where(['automation_run_id' => $run->id, 'position' => $run->position])->exists()) {
                     $until = self::until($step);
-                    self::write($run, 'done', 'Waited until '.$until->format('j M, g:i a'));
+                    self::write($run, 'done', 'Waits until '.$until->format('j M, g:i a'));
                     self::update($run, ['status' => 'waiting', 'position' => $run->position + 1, 'next_at' => $until]);
 
                     return;
