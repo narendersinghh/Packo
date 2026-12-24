@@ -13,6 +13,7 @@ use App\Models\Stage;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\WaMessage;
+use App\Models\WaTemplate;
 use App\Support\Tenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -231,9 +232,13 @@ class AutomationRunner
 
             return $sent ? ['result' => 'done', 'detail' => 'Email sent: '.self::fill($step['subject'], $lead)] : ['result' => 'skipped', 'detail' => $lead->email ? 'Email is not connected.' : 'The lead has no email address.'];
         }
-        $message = WhatsApp::template($lead, $step['template'], array_map(fn ($v) => self::fill((string) $v, $lead), $step['values'] ?? []), 'automation');
+        try {
+            WhatsApp::sendTemplate($lead, WaTemplate::named($step['template']), array_map(fn ($v) => self::fill((string) $v, $lead), $step['values'] ?? []), 'automation');
+        } catch (ValidationException $e) {
+            return ['result' => 'skipped', 'detail' => 'WhatsApp message not sent. '.$e->getMessage()];
+        }
 
-        return $message ? ['result' => 'done', 'detail' => "WhatsApp template \"{$step['template']}\" sent"] : ['result' => 'skipped', 'detail' => 'WhatsApp could not send this template. It may not be connected or approved, or the customer opted out.'];
+        return ['result' => 'done', 'detail' => "WhatsApp template \"{$step['template']}\" sent"];
     }
 
     /** @return array{result: string, detail: string} */

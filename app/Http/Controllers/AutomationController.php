@@ -83,6 +83,18 @@ class AutomationController extends Controller
             }
         }
         $data = $request->validate($rules, ['steps.required' => 'Add at least one step.', 'required' => 'Fill this in.', 'steps.*.lost_reason_id.required' => 'Choose why the lead is lost.']);
+        // A word that Packo does not know would reach the customer as it stands: "Hello {customer}".
+        $wrong = [];
+        foreach ($data['steps'] as $i => $s) {
+            foreach (\Illuminate\Support\Arr::dot(array_intersect_key($s, array_flip(['title', 'subject', 'body', 'values']))) as $key => $text) {
+                if (preg_match_all('/\{(\w+)\}/', (string) $text, $m) && $unknown = array_diff($m[0], array_map(fn ($w) => '{'.$w.'}', array_keys(AutomationRunner::WORDS)))) {
+                    $wrong["steps.{$i}.{$key}"] = 'Packo does not know '.implode(', ', array_unique($unknown)).'. The words you can use are listed below the steps.';
+                }
+            }
+        }
+        if ($wrong) {
+            throw \Illuminate\Validation\ValidationException::withMessages($wrong);
+        }
         // A trailing wait does nothing.
         while ($data['steps'] && end($data['steps'])['do'] === 'wait') {
             array_pop($data['steps']);
