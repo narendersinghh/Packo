@@ -2,7 +2,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { Minus, Phone, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { inputTime, telLink, useShared } from '../lib'
-import { Area, Card, Confirm, Empty, Field, Input, Money, Page, Select } from '../ui'
+import { useUnsaved } from '../parts/unsaved'
+import { Area, Card, Confirm, Empty, Field, Input, Money, Note, Page, Select } from '../ui'
 
 interface Item { room: string; name: string; qty: number; cft: number; fragile: boolean; dismantle: boolean; declared_value_paise: number; remarks: string | null }
 
@@ -21,9 +22,11 @@ export default function Survey({ survey, library }: { survey: any; library: { id
     const at = items.findIndex(i => i.name === name && i.room === r)
     at >= 0 ? change(at, { qty: items[at].qty + 1 }) : setItems([...items, { room: r, name, qty: 1, cft, fragile: false, dismantle: false, declared_value_paise: 0, remarks: null }])
   }
+  useUnsaved(f.isDirty && !del, 'Leave without saving this survey?')
+  const empty = items.filter(i => !(+i.cft > 0)).length
   const cft = items.reduce((a, i) => a + i.qty * (+i.cft || 0), 0)
   const shown = library.filter(l => (find ? l.name.toLowerCase().includes(find.toLowerCase()) : l.room === room))
-  const save = (status?: string) => { f.transform(d => ({ ...d, status: status ?? d.status, scheduled_at: d.scheduled_at || null, surveyor_id: d.surveyor_id || null })); f.put(`/surveys/${survey.id}`, { preserveScroll: true, preserveState: true, onSuccess: () => { if (status) f.setData('status', status) } }) }
+  const save = (status?: string) => { f.transform(d => ({ ...d, status: status ?? d.status, scheduled_at: d.scheduled_at || null, surveyor_id: d.surveyor_id || null })); f.put(`/surveys/${survey.id}`, { preserveScroll: true, preserveState: true, onSuccess: () => { const saved = { ...f.data, status: status ?? f.data.status }; f.setDefaults(saved); f.setData(saved) } }) }
   return (
     <Page back={survey.lead.open ? { href: `/leads/${survey.lead.id}?tab=quotes`, label: survey.lead.name } : { href: '/calendar', label: 'Calendar' }} title="Survey" note={`${items.reduce((a, i) => a + i.qty, 0)} items, ${+cft.toFixed(2)} CFT. ${survey.lead.name}${survey.lead.from ? `, ${survey.lead.from}` : ''}`} actions={<>
       <button className="btn-icon" aria-label="Delete survey" onClick={() => setDel(true)}><Trash2 size={18} /></button>
@@ -47,6 +50,7 @@ export default function Survey({ survey, library }: { survey: any; library: { id
           </form>
         </Card>
         <Card title="Item list" flush>
+          {empty > 0 && <Note tone="warn" className="mx-4 mb-3">{empty === 1 ? '1 item has' : `${empty} items have`} no CFT, so the volume is too low.</Note>}
           {items.length ? [...new Set(items.map(i => i.room))].map(r => (
             <div key={r}><h3 className="bg-soft px-4 py-1.5 text-sm font-semibold">{r}, {+items.filter(i => i.room === r).reduce((a, i) => a + i.qty * (+i.cft || 0), 0).toFixed(2)} CFT</h3>
               <ul className="divide-y divide-line">{items.map((i, n) => i.room === r && (

@@ -299,4 +299,29 @@ class AssignmentTest extends TestCase
             $this->get($url)->assertOk();
         }
     }
+
+    public function test_phone_numbers_of_people_and_vendors_need_ten_digits(): void
+    {
+        $worker = ['name' => 'Suresh', 'role' => 'driver', 'day_rate_paise' => 0];
+        $this->post('/workers', [...$worker, 'phone' => '12345'])->assertSessionHasErrors(['phone' => 'Enter a phone number with at least 10 digits.']);
+        $this->post('/workers', [...$worker, 'phone' => '+91 98100 00001'])->assertSessionHasNoErrors();
+        $this->post('/vendors', ['name' => 'Fast', 'kind' => 'transporter', 'phone' => '12345'])->assertSessionHasErrors('phone');
+        $job = $this->job();
+        $this->put("/jobs/{$job->id}", ['driver_phone' => '12345'])->assertSessionHasErrors('driver_phone');
+        // An old short number that comes back unchanged does not block the rest of the plan.
+        $job->update(['driver_phone' => '12345']);
+        $this->put("/jobs/{$job->id}", ['driver_phone' => '12345', 'instructions' => 'Call first'])->assertSessionHasNoErrors();
+        $this->assertSame('Call first', $job->fresh()->instructions);
+    }
+
+    public function test_only_a_manager_opens_a_cancelled_job_again(): void
+    {
+        $job = $this->job();
+        $job->lead->update(['owner_id' => $this->sales->id]);
+        $this->post("/jobs/{$job->id}/status", ['status' => 'cancelled']);
+        $this->on($this->sales)->post("/jobs/{$job->id}/status", ['status' => 'booked'])->assertForbidden();
+        $this->assertSame('cancelled', $job->fresh()->status);
+        $this->on($this->admin)->post("/jobs/{$job->id}/status", ['status' => 'booked'])->assertSessionHasNoErrors();
+        $this->assertSame('booked', $job->fresh()->status);
+    }
 }

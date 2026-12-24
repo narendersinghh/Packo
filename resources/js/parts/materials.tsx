@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react'
 import { today, type Named } from '../lib'
-import { Check, Field, Input, Money, Select } from '../ui'
+import { Check, Field, Input, Money, Note, Select } from '../ui'
 import { FormModal, onceKey } from './operations'
 
 export interface Material { id: number; name: string; unit: string; low_stock: number; stock_qty: number; stock_value_paise: number; active: boolean; low: boolean }
@@ -37,6 +37,7 @@ export function CountForm({ item, onClose }: { item: Material; onClose: () => vo
   const f = useForm<Record<string, any>>({ qty: String(item.stock_qty), notes: '' })
   return (
     <FormModal title={`Count: ${item.name}`} label="Save count" onClose={onClose} busy={f.processing} onSave={() => f.post(`/materials/${item.id}/count`, { preserveScroll: true, onSuccess: onClose })}>
+      {item.stock_qty <= 0 && <Note className="sm:col-span-2">What a count adds to an empty store has no cost, so jobs would get it for free. Use Bought to enter your first stock with its cost.</Note>}
       <Field label={`Really in the store (${item.unit})`} error={f.errors.qty} hint={`Packo has ${item.stock_qty}`}><Input data-focus inputMode="decimal" value={f.data.qty} onChange={e => f.setData('qty', e.target.value)} /></Field>
       <Field label="Why is it different?" error={f.errors.notes}><Input maxLength={300} placeholder="Such as monthly count" value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
     </FormModal>

@@ -17,7 +17,7 @@ use Inertia\Response;
 class ClaimController extends Controller
 {
     /** Which step may follow which. Everything after "checking" is decided by a manager. */
-    private const NEXT = ['new' => ['checking', 'approved', 'rejected'], 'checking' => ['approved', 'rejected'], 'approved' => ['settled', 'checking'], 'rejected' => ['checking'], 'settled' => []];
+    private const NEXT = ['new' => ['checking', 'approved', 'rejected'], 'checking' => ['approved', 'rejected'], 'approved' => ['settled', 'checking'], 'rejected' => ['checking'], 'settled' => ['approved']];
 
     public function index(Request $request): Response
     {
@@ -64,7 +64,7 @@ class ClaimController extends Controller
     public function status(Request $request, Claim $claim): RedirectResponse
     {
         $lead = $this->allow($claim->lead);
-        $data = $request->validate(['status' => ['required', Rule::in(Claim::STATUSES)], 'settled_paise' => 'nullable|required_if:status,approved|integer|min:1|max:99999999999', 'decision_note' => 'nullable|required_if:status,rejected|string|max:500',
+        $data = $request->validate(['status' => ['required', Rule::in(Claim::STATUSES)], 'settled_paise' => ['nullable', Rule::requiredIf($request->input('status') === 'approved' && $claim->status !== 'settled'), 'integer', 'min:1', 'max:99999999999'], 'decision_note' => 'nullable|required_if:status,rejected|string|max:500',
             'settled_on' => 'nullable|required_if:status,settled|date|before_or_equal:today', 'settled_how' => 'nullable|string|max:120'],
             ['settled_paise.*' => 'Enter the amount you agree to pay.', 'decision_note.*' => 'Write the reason for the customer.', 'settled_on.*' => 'Enter the date of payment.']);
         $to = $data['status'];
@@ -72,13 +72,16 @@ class ClaimController extends Controller
             $claim = Claim::lockForUpdate()->findOrFail($claim->id);
             abort_unless(in_array($to, self::NEXT[$claim->status], true), 409, 'This claim is at another step now. Load the page again.');
             abort_if(! auth()->user()->seesAll() && ! ($claim->status === 'new' && $to === 'checking'), 403, 'Only a manager can decide a claim.');
-            $claim->update(['status' => $to] + match ($to) {
+            // "Paid" was pressed by mistake: the decision itself stays as it was.
+            $unpaid = $claim->status === 'settled';
+            $claim->update(['status' => $to] + match ($unpaid ? 'unpaid' : $to) {
+                'unpaid' => ['settled_on' => null, 'settled_how' => null],
                 'approved' => ['settled_paise' => (int) $data['settled_paise'], 'decision_note' => $data['decision_note'] ?? null, 'decided_by' => auth()->id(), 'decided_at' => now()],
                 'rejected' => ['settled_paise' => 0, 'decision_note' => $data['decision_note'], 'decided_by' => auth()->id(), 'decided_at' => now()],
                 'settled' => ['settled_on' => $data['settled_on'], 'settled_how' => $data['settled_how'] ?? null],
                 default => ['settled_paise' => 0, 'decision_note' => null, 'decided_by' => null, 'decided_at' => null],
             });
-            $lead->log('job', "Claim {$claim->number}: {$to}".($to === 'approved' ? ' for '.India::money($claim->settled_paise) : ''));
+            $lead->log('job', "Claim {$claim->number}: ".($unpaid ? 'not paid yet, ' : '').$to.($to === 'approved' ? ' for '.India::money($claim->settled_paise) : ''));
         });
 
         return back()->with('success', 'Claim saved.');

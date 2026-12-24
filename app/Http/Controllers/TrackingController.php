@@ -6,7 +6,6 @@ use App\Models\Claim;
 use App\Models\DeliveryProof;
 use App\Models\Feedback;
 use App\Models\Invoice;
-use App\Models\Lead;
 use App\Models\Lr;
 use App\Models\Move;
 use App\Models\MoveLink;
@@ -78,7 +77,7 @@ class TrackingController extends Controller
         $add('quotation', $move->quotation ? [$move->quotation] : [], fn ($q) => 'Quotation '.$q->label());
         $add('risk', $this->records('risk', $move)->get(), fn ($c) => $c->kind === 'fov' ? 'Carrier\'s risk declaration' : 'Insurance declaration');
         $add('packing', $move->packingItems()->exists() ? [$move] : [], fn () => 'Packing list');
-        $add('lr', $this->records('lr', $move)->get(), fn ($l) => 'LR '.$l->number);
+        $add('lr', $this->records('lr', $move)->get(), fn ($l) => 'Lorry receipt '.$l->number);
         $add('invoice', $this->records('invoice', $move)->get(), fn ($i) => ($i->type === 'credit_note' ? 'Credit note ' : 'Invoice ').$i->number);
         $add('receipt', $this->records('receipt', $move)->get(), fn ($p) => ($p->kind === 'refund' ? 'Refund ' : 'Receipt ').$p->number);
         $add('proof', $this->records('proof', $move)->get(), fn () => 'Delivery proof');

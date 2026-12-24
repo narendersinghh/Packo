@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cx, plain, shortDate, telLink, today } from '../../lib'
 import { Badge, Card, Empty, go, Input, Note, Page, Tabs } from '../../ui'
 
-interface Row { id: number; name: string; detail: string; phone?: string | null; expired: boolean }
+interface Row { id: number; name: string; detail: string; phone?: string | null; ends: string | null }
 interface Booking { id: number; from: string; until: string; late: boolean; move: number; job: { number: string; status: string; customer: string; route: string } | null }
 interface Props { view: 'week' | 'day'; by: 'vehicle' | 'worker'; date: string; from: string; to: string; rows: Row[]; bookings: Booking[]; open: any[]; undated: number }
 
@@ -11,7 +11,7 @@ const add = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.
 const weekday = (d: string) => new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
 const COLOUR: Record<string, string> = { booked: 'bg-info-soft text-info', packing: 'bg-warn-soft text-warn', loaded: 'bg-warn-soft text-warn', in_transit: 'bg-warn-soft text-warn', delivered: 'bg-good-soft text-good', closed: 'bg-good-soft text-good' }
 
-const Name = ({ r, by }: { r: Row; by: string }) => <><span className="font-semibold break-words">{r.name}</span><span className="block text-sm font-normal text-muted">{r.detail}</span>{r.expired && <Badge tone="bad">{by === 'vehicle' ? 'Papers' : 'Licence'} expired</Badge>}</>
+const Name = ({ r, by }: { r: Row; by: string }) => <><span className="font-semibold break-words">{r.name}</span><span className="block text-sm font-normal text-muted">{r.detail}</span>{r.ends && (r.ends < today() ? <Badge tone="bad">{by === 'vehicle' ? 'Papers' : 'Licence'} expired</Badge> : <Badge tone="warn">{by === 'vehicle' ? 'Papers end' : 'Licence ends'} {shortDate(r.ends)}</Badge>)}</>
 
 function Chip({ b, long }: { b: Booking; long?: boolean }) {
   if (!b.job) return <span className="block rounded-md bg-soft px-2 py-1 text-sm">Busy</span>

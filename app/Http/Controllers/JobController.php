@@ -82,9 +82,11 @@ class JobController extends Controller
     public function update(Request $request, Move $move): RedirectResponse
     {
         $this->allow($move->lead);
+        // An old number that the form only sends back must not stop other changes.
+        $phone = $request->input('driver_phone') === $move->driver_phone ? 'string' : self::PHONE;
         // The vehicle, driver and crew come from the assignment when there is one.
         $move->update(Assignments::keep($move, $request->validate(['packing_date' => 'nullable|date|'.self::DAY, 'loading_date' => 'nullable|date|after_or_equal:packing_date|'.self::DAY, 'delivery_date' => 'nullable|date|after_or_equal:loading_date|'.self::DAY,
-            'vehicle_number' => 'nullable|string|max:15', 'driver_name' => 'nullable|string|max:80', 'driver_phone' => 'nullable|string|max:20', 'crew' => 'nullable|string|max:300', 'instructions' => 'nullable|string|max:3000'])));
+            'vehicle_number' => 'nullable|string|max:15', 'driver_name' => 'nullable|string|max:80', 'driver_phone' => ['nullable', 'string', 'max:20', $phone], 'crew' => 'nullable|string|max:300', 'instructions' => 'nullable|string|max:3000'], ['driver_phone.regex' => self::PHONE_WORDS])));
 
         return back()->with('success', 'Job saved.');
     }
@@ -93,6 +95,7 @@ class JobController extends Controller
     {
         $this->allow($move->lead);
         $status = $request->validate(['status' => ['required', Rule::in(Move::STATUSES)]])['status'];
+        abort_if($move->status === 'cancelled' && ! $request->user()->seesAll(), 403, 'Only a manager can open a cancelled job again.');
         if ($status === 'cancelled') {
             abort_unless($request->user()->seesAll(), 403, 'Only a manager can cancel a job.');
             if ($move->invoices()->where('status', 'issued')->where('type', 'invoice')->get()->contains(fn ($i) => $i->total_paise > $i->creditedPaise())) {
@@ -152,7 +155,7 @@ class JobController extends Controller
             'freight_terms' => ['required', Rule::in(['paid', 'to_pay', 'billed'])], 'freight_paise' => 'required|integer|min:0|max:99999999999', 'declared_value_paise' => 'required|integer|min:0|max:99999999999',
             'risk' => ['required', Rule::in(['owner', 'carrier'])], 'tax_payable_by' => ['required', Rule::in(['consignor', 'consignee', 'transporter', 'exempt'])], 'tax_payer_gstin' => $gstin,
             'invoice_number' => 'nullable|string|max:40', 'eway_bill' => 'nullable|string|max:20', 'demurrage' => 'nullable|string|max:200', 'remarks' => 'nullable|string|max:400',
-        ], ['*.regex' => 'This GSTIN does not look right. It has 15 letters and digits.']);
+        ], ['*.regex' => 'This GSTIN does not look right. It has 15 letters and digits.', 'gross_weight_kg.*' => 'Fill in the gross weight in kg.', 'packages.*' => 'Fill in the number of packages.']);
     }
 
     public function storeLr(Request $request, Move $move): RedirectResponse
