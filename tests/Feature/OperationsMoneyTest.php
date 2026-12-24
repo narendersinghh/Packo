@@ -206,6 +206,23 @@ class OperationsMoneyTest extends TestCase
         $this->get("/jobs/{$this->job->id}")->assertInertia(fn ($page) => $page->where('extras.JobProfit', null)->where('extras.JobVendors', null));
     }
 
+    public function test_a_storage_invoice_does_not_replace_the_price_of_the_move(): void
+    {
+        $lead = $this->job->lead;
+        $line = fn (int $paise) => $this->document(['lines' => [['description' => 'Storage', 'qty' => 1, 'rate_paise' => $paise, 'tax_rule_id' => $this->rule()->id]]]);
+        $storage = Invoice::create(['lead_id' => $lead->id, 'move_id' => $this->job->id, 'issue_date' => today(), 'customer_name' => 'Asha Nair', 'place_of_supply' => '07']);
+        $this->put("/invoices/{$storage->id}", $line(150050))->assertSessionHasNoErrors();
+        $this->post("/invoices/{$storage->id}/issue")->assertSessionHasNoErrors();
+        $this->assertSame(['both', 1150050], [$this->profit()['basis'], $this->profit()['income']]);
+
+        // Once the move itself is invoiced, the quotation does not count any more.
+        $this->post("/leads/{$lead->id}/invoices");
+        $move = Invoice::latest('id')->first();
+        $this->assertSame($this->job->quotation_id, $move->quotation_id);
+        $this->post("/invoices/{$move->id}/issue")->assertSessionHasNoErrors();
+        $this->assertSame(['invoiced', 1150050], [$this->profit()['basis'], $this->profit()['income']]);
+    }
+
     public function test_money_of_another_company_is_out_of_reach(): void
     {
         $this->post("/jobs/{$this->job->id}/expenses", $this->expense());

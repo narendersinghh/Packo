@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Profit of a job, without GST: what was invoiced (after credit notes), or quoted while there is no invoice,
+ * Profit of a job, without GST: what was invoiced (after credit notes), plus the quotation while that is not invoiced yet,
  * minus trip expenses, vendors, the day rates of the company's own people, packing material, and damage claims that were agreed.
  */
 class Profit
@@ -30,12 +30,16 @@ class Profit
         $quotes = $moves->pluck('id', 'quotation_id')->forget('');
         $by = fn ($query, string $sum) => $query->toBase()->selectRaw("move_id, {$sum} as amount")->groupBy('move_id')->pluck('amount', 'move_id');
 
-        $invoiced = [];
+        // An invoice for something else, such as a month of storage, does not replace the price of the move.
+        $invoiced = $billed = [];
         $rows = Invoice::where('status', 'issued')->where(fn ($q) => $q->whereIn('move_id', $ids)->orWhere(fn ($q) => $q->whereNull('move_id')->whereIn('quotation_id', (clone $ids)->select('moves.quotation_id')->whereNotNull('moves.quotation_id'))))
             ->toBase()->get(['move_id', 'quotation_id', 'type', 'taxable_paise']);
         foreach ($rows as $r) {
             $id = $r->move_id ?? $quotes[$r->quotation_id];
             $invoiced[$id] = ($invoiced[$id] ?? 0) + ($r->type === 'credit_note' ? -1 : 1) * (int) $r->taxable_paise;
+            if ($r->type === 'invoice' && isset($quotes[$r->quotation_id])) {
+                $billed[$quotes[$r->quotation_id]] = true;
+            }
         }
         $quoted = DB::table('quotations')->whereIn('id', (clone $ids)->select('moves.quotation_id')->whereNotNull('moves.quotation_id'))->pluck('taxable_paise', 'id');
         $expenses = $by(TripExpense::whereIn('move_id', $ids)->where('kind', '!=', 'vendor')->where('status', 'approved'), 'sum(amount_paise)');
@@ -65,10 +69,9 @@ class Profit
 
         $out = [];
         foreach ($moves as $m) {
-            $basis = isset($invoiced[$m->id]) ? 'invoiced' : ($m->status !== 'cancelled' && $m->quotation_id ? 'quoted' : 'none');
-            $income = match ($basis) {
-                'invoiced' => $invoiced[$m->id], 'quoted' => (int) ($quoted[$m->quotation_id] ?? 0), 'none' => 0
-            };
+            $open = $m->quotation_id && $m->status !== 'cancelled' && ! isset($billed[$m->id]);
+            $basis = isset($invoiced[$m->id]) ? ($open ? 'both' : 'invoiced') : ($open ? 'quoted' : 'none');
+            $income = ($invoiced[$m->id] ?? 0) + ($open ? (int) ($quoted[$m->quotation_id] ?? 0) : 0);
             $costs = ['expenses' => (int) ($expenses[$m->id] ?? 0), 'vendor' => $vendor[$m->id] ?? 0, 'labour' => (int) ($labour[$m->id] ?? 0), 'material' => (int) ($material[$m->id] ?? 0), 'claims' => (int) ($claims[$m->id] ?? 0)];
             $cost = array_sum($costs);
             $out[$m->id] = ['basis' => $basis, 'income' => $income, ...$costs, 'cost' => $cost, 'profit' => $income - $cost, 'margin' => self::margin($income, $income - $cost), 'waiting' => (int) ($waiting[$m->id] ?? 0)];
