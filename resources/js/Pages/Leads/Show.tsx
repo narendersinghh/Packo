@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { compact, cx, date, inputTime, minutes, MODES, money, plain, shade, shortDate, telLink, useShared, waLink, when, type Lead } from '../../lib'
 import { CallForm, Due, LostReason, PaymentForm, TaskForm, userName } from '../../parts/forms'
 import LeadForm from '../../parts/LeadForm'
-import { PAY_TONE, QUOTE_TONE } from '../../parts/tones'
+import { PAY_LABEL, PAY_TONE, QUOTE_TONE } from '../../parts/tones'
 import { leadSlots, Panels } from '../../slots'
 import { Area, Badge, Card, Check, Confirm, Empty, Input, Note, Page, Select, Stars, Tabs } from '../../ui'
 
@@ -68,9 +68,9 @@ export default function Show(p: any) {
               {p.jobs.length ? <ul className="divide-y divide-line">{p.jobs.map((j: any) => <li key={j.id}><Link href={`/jobs/${j.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{j.number}<span className="block text-sm font-normal text-muted">{j.loading_date ? `Loading ${date(j.loading_date)}` : 'No loading date'}</span></span><Badge tone="info">{plain(j.status)}</Badge></Link></li>)}</ul> : <Empty title="Not booked yet">A job starts by itself when the quotation is accepted.</Empty>}
             </Card>
             <Card title="Invoices" actions={<button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}><Plus size={16} aria-hidden /> New invoice</button>} flush>
-              {p.invoices.length ? <ul className="divide-y divide-line">{p.invoices.map((i: any) => <li key={i.id}><Link href={`/invoices/${i.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{i.number ?? 'Draft'}{i.type === 'credit_note' && ' (credit note)'}<span className="block text-sm font-normal text-muted">{date(i.issue_date)}</span></span><span className="text-right"><span className="num font-semibold">{money(i.total_paise)}</span><span className="mt-1 block"><Badge tone={PAY_TONE[i.pay_status]}>{plain(i.pay_status)}</Badge></span></span></Link></li>)}</ul> : <Empty title="No invoice yet" />}
+              {p.invoices.length ? <ul className="divide-y divide-line">{p.invoices.map((i: any) => <li key={i.id}><Link href={`/invoices/${i.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{i.number ?? 'Draft'}{i.type === 'credit_note' && ' (credit note)'}<span className="block text-sm font-normal text-muted">{date(i.issue_date)}</span></span><span className="text-right"><span className="num font-semibold">{money(i.total_paise)}</span><span className="mt-1 block"><Badge tone={PAY_TONE[i.pay_status]}>{PAY_LABEL[i.pay_status]}</Badge></span></span></Link></li>)}</ul> : <Empty title="No invoice yet" />}
             </Card>
-            <Card title="Payments" actions={<button className="btn" onClick={() => setOpen('pay')}><Plus size={16} aria-hidden /> Record advance</button>} flush>
+            <Card title="Payments" actions={<button className="btn" onClick={() => setOpen('pay')}><Plus size={16} aria-hidden /> {user.manage && p.unallocated > 0 ? 'Record advance or refund' : 'Record advance'}</button>} flush>
               {p.unallocated > 0 && <p className="px-4 pb-2 text-muted">{money(p.unallocated)} is not matched to an invoice yet.</p>}
               {p.payments.length ? <ul className="divide-y divide-line">{p.payments.map((x: any) => <li key={x.id} className="flex justify-between gap-3 px-4 py-3"><span><a className="link" href={`/payments/${x.id}/pdf`} target="_blank" rel="noopener">{x.number}</a><span className="block text-sm text-muted">{date(x.received_on)}, {MODES[x.mode]}</span></span><span className="text-right"><span className={cx('num font-semibold', x.voided_at && 'line-through')}>{x.kind === 'refund' && '-'}{money(x.amount_paise)}</span>{x.voided_at ? <span className="block"><Badge tone="bad">Cancelled</Badge></span> : x.kind === 'refund' && <span className="block text-sm text-muted">Refund</span>}</span></li>)}</ul> : <Empty title="No money received yet" />}
             </Card></>}

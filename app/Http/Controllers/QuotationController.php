@@ -22,6 +22,7 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,7 +41,8 @@ class QuotationController extends Controller
     }
 
     public const MESSAGES = ['customer_gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.', 'lines.required' => 'Add at least one line.', 'lines.*.qty.decimal' => 'Use at most two digits after the point in a quantity.',
-        'lines.*.description.required' => 'Every line needs a description.', 'lines.*.tax_rule_id.required' => 'Choose a tax rule for every line.'];
+        'lines.*.description.required' => 'Every line needs a description.', 'lines.*.tax_rule_id.required' => 'Choose a tax rule for every line.',
+        'valid_until.after_or_equal' => 'This cannot be before the quotation date.', 'due_date.after_or_equal' => 'This cannot be before the invoice date.'];
 
     public static function taxRules(): array
     {
@@ -122,6 +124,9 @@ class QuotationController extends Controller
             }
             $quotation->fill($data)->save();
             $quotation->setLines($lines, $discount);
+            if ($quotation->advance_paise > $quotation->total_paise) {
+                throw ValidationException::withMessages(['advance_paise' => 'The advance cannot be more than the total of '.India::money($quotation->total_paise).'.']);
+            }
 
             return $quotation;
         });

@@ -10,12 +10,12 @@
     <header class="flex flex-wrap items-start justify-between gap-3">
         <div>@if ($logo = App\Support\Brand::logoData($company))<img src="{{ $logo }}" alt="" class="mb-2 h-14 max-w-56 object-contain object-left">@endif
             <p class="text-xl font-bold">{{ $company->name }}</p>
-            <p class="text-muted">{{ collect([$company->phone, $company->email])->filter()->join(', ') }}</p></div>
+            <p class="text-muted">@if ($company->phone)<a class="link" href="tel:{{ preg_replace('/[^\d+]/', '', $company->phone) }}">{{ $company->phone }}</a>@endif{{ $company->phone && $company->email ? ', ' : '' }}{{ $company->email }}</p></div>
         <a class="btn" href="/q/{{ $token }}/pdf" target="_blank" rel="noopener">Open PDF</a>
     </header>
 
     @if ($doc->status === 'accepted')
-        <p role="status" class="mt-6 rounded-xl bg-good-soft p-4 text-good"><strong>Accepted. Thank you, {{ $doc->customer_name }}.</strong><br>{{ $company->name }} will contact you to confirm the date.</p>
+        <p role="status" class="mt-6 rounded-xl bg-good-soft p-4 text-good"><strong>Accepted. Thank you, {{ $doc->customer_name }}.</strong><br>{{ $company->name }} will contact you to confirm the date.@if ($paid)<br>{{ $paid }}@endif</p>
         @if ($due > 0)
             <section class="card mt-4 p-5">
                 <h2 class="text-lg font-bold">{{ $invoice ? 'Pay invoice '.$invoice->number : 'Pay the advance' }}</h2>
@@ -47,13 +47,15 @@
             @endforeach
             </tbody>
             <tfoot>
-            @if ($doc->discount_paise)<tr><td class="pt-2">Discount</td><td class="num pt-2 text-right">-{{ India::money($doc->discount_paise) }}</td></tr>@endif
+            @if ($doc->discount_paise)<tr><td class="pt-2">Discount</td><td class="num pt-2 text-right whitespace-nowrap">-{{ India::money($doc->discount_paise) }}</td></tr>@endif
             @if ($doc->cgst_paise)<tr><td class="pt-1">CGST + SGST</td><td class="num pt-1 text-right">{{ India::money($doc->cgst_paise + $doc->sgst_paise) }}</td></tr>@endif
             @if ($doc->igst_paise)<tr><td class="pt-1">IGST</td><td class="num pt-1 text-right">{{ India::money($doc->igst_paise) }}</td></tr>@endif
+            @if ($doc->round_off_paise)<tr><td class="pt-1">Round off</td><td class="num pt-1 text-right whitespace-nowrap">{{ India::money($doc->round_off_paise) }}</td></tr>@endif
             <tr class="text-lg font-bold"><td class="pt-3">Total</td><td class="num pt-3 text-right">{{ India::money($doc->total_paise) }}</td></tr>
             @if ($doc->advance_paise)<tr><td class="pt-1 text-muted">Advance to book</td><td class="num pt-1 text-right">{{ India::money($doc->advance_paise) }}</td></tr>@endif
             </tfoot>
         </table>
+        @if ($doc->notes)<p class="mt-5 whitespace-pre-line"><strong>Notes:</strong> {{ $doc->notes }}</p>@endif
         @if ($doc->terms)<details class="mt-5"><summary class="link cursor-pointer">Terms and conditions</summary><p class="mt-2 whitespace-pre-line text-muted">{{ $doc->terms }}</p></details>@endif
     </section>
 

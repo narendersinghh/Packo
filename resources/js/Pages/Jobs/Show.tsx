@@ -3,7 +3,7 @@ import { FileText, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cx, date, money, plain, today, useShared } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
-import { PAY_TONE } from '../../parts/tones'
+import { PAY_LABEL, PAY_TONE } from '../../parts/tones'
 import { jobSlots, Panels } from '../../slots'
 import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Tabs } from '../../ui'
 
@@ -86,7 +86,7 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
         <aside className="space-y-4">
           <Card title="Money"><dl className="space-y-1.5"><div className="flex justify-between"><dt>Quoted</dt><dd className="num">{job.quotation ? <Link className="link" href={`/quotations/${job.quotation.id}`}>{money(job.quotation.total_paise)}</Link> : 'No quotation'}</dd></div>{job.quotation?.advance_paise > 0 && <div className="flex justify-between"><dt>Advance asked</dt><dd className="num">{money(job.quotation.advance_paise)}</dd></div>}<div className="flex justify-between font-semibold"><dt>Received</dt><dd className="num">{money(received)}</dd></div></dl>
             <div className="mt-4 grid gap-2"><button className="btn" onClick={() => setOpen('pay')}>Record advance</button><button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}>Make invoice</button></div></Card>
-          {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{plain(i.pay_status)}</Badge></span></span></Link></li>)}</ul></Card>}
+          {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{PAY_LABEL[i.pay_status]}</Badge></span></span></Link></li>)}</ul></Card>}
           <Panels slots={jobSlots.filter(x => !x.tab)} extras={extras} record={job} />
         </aside>
       </div>

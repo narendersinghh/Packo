@@ -89,13 +89,18 @@ export function preview(lines: Line[], rules: TaxRule[], discount: number, sameS
   const subtotal = amounts.reduce((a, b) => a + b, 0)
   const off = Math.min(Math.max(0, discount), subtotal)
   let tax = 0
+  let left = off
   lines.forEach((l, i) => {
     const rule = rules.find(r => r.id === l.tax_rule_id)
     const rate = (rule?.mode ?? l.tax_mode) === 'forward' ? (rule?.rate ?? l.tax_rate ?? 0) : 0
-    const taxable = subtotal ? amounts[i] - (off * amounts[i]) / subtotal : 0
+    // Whole paise for each line and the rest on the last one, or the tax here can differ from the saved one by a few paise.
+    const share = Math.min(amounts[i], i === lines.length - 1 ? left : subtotal ? Math.floor((off * amounts[i]) / subtotal) : 0)
+    left -= share
+    const taxable = amounts[i] - share
     tax += sameState ? 2 * Math.round((taxable * rate) / 200) : Math.round((taxable * rate) / 100)
   })
-  return { subtotal, discount: off, tax, total: Math.round((subtotal - off + tax) / 100) * 100 }
+  const total = Math.round((subtotal - off + tax) / 100) * 100
+  return { subtotal, discount: off, tax, round: total - (subtotal - off + tax), total }
 }
 
 export interface Look { corners: string; look: string }

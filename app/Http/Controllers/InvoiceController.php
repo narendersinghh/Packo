@@ -25,13 +25,15 @@ class InvoiceController extends Controller
     {
         $f = $request->validate(['q' => 'nullable|string|max:100', 'status' => ['nullable', Rule::in(['draft', 'unpaid', 'partial', 'paid', 'overdue', 'credit_note'])], 'branch' => 'nullable|integer']);
         $issued = fn () => $this->visible(Invoice::where(['type' => 'invoice', 'status' => 'issued']))->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v));
-        $page = $this->visible(Invoice::query())->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v))
+        // What came in as money: a credit note lowers the balance too, but does not make an invoice paid.
+        $received = "total_paise - balance_paise - (select coalesce(sum(n.total_paise), 0) from invoices n where n.original_invoice_id = invoices.id and n.status = 'issued')";
+        $page = $this->visible(Invoice::query())->with('creditNotes:id,original_invoice_id,status,total_paise')->when($f['branch'] ?? null, fn ($q, $v) => $q->where('branch_id', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('customer_name', 'like', $this->like($v))->orWhere('number', 'like', $this->like($v))))
             ->when($f['status'] ?? null, fn ($q, $v) => match ($v) {
                 'draft' => $q->where('status', 'draft'), 'credit_note' => $q->where('type', 'credit_note'),
-                'paid' => $q->where(['type' => 'invoice', 'status' => 'issued'])->where('balance_paise', '<=', 0),
-                'unpaid' => $q->where(['type' => 'invoice', 'status' => 'issued'])->whereColumn('balance_paise', '>=', 'total_paise'),
-                'partial' => $q->where(['type' => 'invoice', 'status' => 'issued'])->where('balance_paise', '>', 0)->whereColumn('balance_paise', '<', 'total_paise'),
+                'paid' => $q->where(['type' => 'invoice', 'status' => 'issued'])->where('balance_paise', '<=', 0)->whereRaw("{$received} > 0"),
+                'unpaid' => $q->where(['type' => 'invoice', 'status' => 'issued'])->where('balance_paise', '>', 0)->whereRaw("{$received} <= 0"),
+                'partial' => $q->where(['type' => 'invoice', 'status' => 'issued'])->where('balance_paise', '>', 0)->whereRaw("{$received} > 0"),
                 'overdue' => $q->where(['type' => 'invoice', 'status' => 'issued'])->where('balance_paise', '>', 0)->where('due_date', '<', today()),
             })->latest('id')->paginate(25);
 

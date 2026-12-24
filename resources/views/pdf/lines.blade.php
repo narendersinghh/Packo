@@ -1,6 +1,6 @@
 @php use App\Support\India; @endphp
 <table class="box">
-    <thead><tr><th width="6%">No.</th><th>Description</th><th width="10%">SAC</th><th width="9%" class="r">Qty</th><th width="14%" class="r">Rate</th><th width="9%" class="r">GST</th><th width="16%" class="r">Amount</th></tr></thead>
+    <thead><tr><th width="6%">No.</th><th>Description</th><th width="9%">SAC</th><th width="9%" class="r">Qty</th><th width="17%" class="r">Rate</th><th width="8%" class="r">GST</th><th width="17%" class="r">Amount</th></tr></thead>
     @foreach ($doc->lines as $i => $line)
         <tr><td>{{ $i + 1 }}</td><td>{{ $line->description }}</td><td>{{ $line->sac }}</td><td class="r">{{ $line->qty + 0 }} {{ $line->unit }}</td><td class="r">{{ India::money($line->rate_paise) }}</td>
             <td class="r">{{ ['forward' => ($line->tax_rate + 0).'%', 'reverse' => 'RCM', 'exempt' => 'Exempt'][$line->tax_mode] }}</td><td class="r">{{ India::money($line->amount_paise) }}</td></tr>

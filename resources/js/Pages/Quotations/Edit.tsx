@@ -9,7 +9,7 @@ import { Area, Badge, Card, Confirm, Field, Input, Modal, Money, Note, Page, Sel
 
 interface RateCard { id: number; name: string; vehicles: { name: string; cft: number }[] }
 
-function Calculator({ start, cards, onUse, onClose }: { start: Record<string, any>; cards: RateCard[]; onUse: (l: any[]) => void; onClose: () => void }) {
+function Calculator({ start, cards, onUse, onClose }: { start: Record<string, any>; cards: RateCard[]; onUse: (l: any[], cft: number) => void; onClose: () => void }) {
   const { user } = useShared()
   const [v, setV] = useState<Record<string, any>>({ km: '', cars: '', bikes: '', workers: '', days: '1', trips: '1', card_id: cards[0]?.id ?? '', vehicle: '', ...start })
   const [msg, setMsg] = useState('')
@@ -26,10 +26,10 @@ function Calculator({ start, cards, onUse, onClose }: { start: Record<string, an
     else if (!got) setMsg('Check the numbers and try again.')
     else if (!got.lines.length) setMsg('There are no rates for this yet. An admin can enter them in Settings, Rates.')
     else if (got.missing.length) setFound(got)
-    else onUse(got.lines)
+    else onUse(got.lines, +v.cft || 0)
   }
   return (
-    <Modal title="Work out the price" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={() => (found ? onUse(found.lines) : run())}>{found ? 'Use these lines' : 'Fill in lines'}</button></>}>
+    <Modal title="Work out the price" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={() => (found ? onUse(found.lines, +v.cft || 0) : run())}>{found ? 'Use these lines' : 'Fill in lines'}</button></>}>
       {msg && <Note tone="warn" className="mb-3">{msg} {user.admin && msg.includes('Settings') && <Link className="font-semibold underline" href="/rate-cards">Open rate cards</Link>}</Note>}
       {found && <Note tone="warn" className="mb-3">Your rates have no price for: {found.missing.join(', ')}. If you charge for this, add a line yourself.</Note>}
       {truck && truck.cft > 0 && +v.cft > truck.cft * (+v.trips || 1) && <Note tone="warn" className="mb-3">{truck.name} holds {truck.cft} CFT, which is less than this move needs. Choose a bigger vehicle or more trips.</Note>}
@@ -43,7 +43,7 @@ function Calculator({ start, cards, onUse, onClose }: { start: Record<string, an
 }
 
 function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId, message }: { quotation: any; cards: RateCard[]; lead: any; taxRules: TaxRule[]; survey: any; stairFloors: number; jobId?: number; message?: string }) {
-  const { lookups } = useShared()
+  const { lookups, flash } = useShared()
   const locked = !!q.id && q.status !== 'draft'
   const firstRule = defaultRule(taxRules)
   const f = useForm<Record<string, any>>({
@@ -71,7 +71,7 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId,
         {!locked && <button className="btn-primary" disabled={f.processing} onClick={save}>Save</button>}</>}>
       <Head title={q.id ? `Quotation ${q.label}` : 'New quotation'} />
       {f.hasErrors && !Object.keys(f.errors)[0].startsWith('lines') && <Note tone="bad" className="mb-4">{Object.values(f.errors)[0] as string}</Note>}
-      {q.has_link && message && <Note className="mb-4">After you copy the link, <a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message)} target="_blank" rel="noopener">open WhatsApp with a ready message</a> and paste it. Or <a className="font-semibold underline" href={telLink(q.customer_phone ?? lead.phone)}>call the customer</a>.</Note>}
+      {q.has_link && message && <Note className="mb-4">{flash.link ? <><a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message + flash.link)} target="_blank" rel="noopener">Open WhatsApp with the message and this link</a>.</> : <>After you copy the link, <a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message)} target="_blank" rel="noopener">open WhatsApp with a ready message</a> and paste it.</>} Or <a className="font-semibold underline" href={telLink(q.customer_phone ?? lead.phone)}>call the customer</a>.</Note>}
       <div className="space-y-4">
         <Card title="Customer and move"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Name" error={f.errors.customer_name}><Input {...bind('customer_name')} /></Field><Field label="Phone" error={f.errors.customer_phone}><Input {...bind('customer_phone')} /></Field><Field label="Email" error={f.errors.customer_email}><Input type="email" {...bind('customer_email')} /></Field><Field label="GSTIN, if a business" error={f.errors.customer_gstin}><Input maxLength={15} {...bind('customer_gstin')} onChange={e => { const g = e.target.value.toUpperCase(); f.setData((d: any) => ({ ...d, customer_gstin: g, ...(g.length === 15 && lookups.states[g.slice(0, 2)] ? { place_of_supply: g.slice(0, 2) } : {}) })) }} /></Field>
@@ -86,7 +86,7 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId,
         </Card>
         <Card title="Advance, notes and terms"><div className="grid gap-3 sm:grid-cols-2"><Field label="Advance to confirm the booking (₹)" error={f.errors.advance_paise}><Money disabled={locked} value={f.data.advance_paise} onChange={v => f.setData('advance_paise', v)} /></Field><Field label="Notes for the customer" error={f.errors.notes}><Input {...bind('notes')} /></Field><Field label="Terms" className="sm:col-span-2" error={f.errors.terms}><Area rows={5} {...bind('terms')} /></Field></div></Card>
       </div>
-      {open === 'calc' && <Calculator cards={cards} start={{ cft: survey?.total_cft ?? f.data.total_cft ?? '', stair_floors: stairFloors, declared_value: (survey?.declared ?? 0) / 100 }} onClose={() => setOpen(null)} onUse={ls => { const keep = f.data.lines.filter((l: Line) => l.description.trim()); const rule = f.data.lines[0]?.tax_rule_id ?? firstRule; f.setData('lines', [...keep, ...ls.map(l => ({ ...l, tax_rule_id: rule }))]); setOpen(null) }} />}
+      {open === 'calc' && <Calculator cards={cards} start={{ cft: survey?.total_cft ?? f.data.total_cft ?? '', stair_floors: stairFloors, declared_value: (survey?.declared ?? 0) / 100 }} onClose={() => setOpen(null)} onUse={(ls, cft) => { const keep = f.data.lines.filter((l: Line) => l.description.trim()); const rule = f.data.lines[0]?.tax_rule_id ?? firstRule; f.setData((d: any) => ({ ...d, lines: [...keep, ...ls.map(l => ({ ...l, tax_rule_id: rule }))], total_cft: +d.total_cft || cft })); setOpen(null) }} />}
       {open === 'delete' && <Confirm title="Delete this draft?" text="The number is not used again." action="Delete draft" onClose={() => setOpen(null)} onYes={() => router.delete(`/quotations/${q.id}`)} />}
       {open === 'accept' && <Confirm bad={false} title="Has the customer accepted?" text={`This books the move${q.move_date ? ` for ${date(q.move_date)}` : ''} and starts a job. Use it when the customer agreed by phone or in person.`} action="Yes, accepted" onClose={() => setOpen(null)} onYes={() => { setOpen(null); act('accept') }} />}
     </Page>

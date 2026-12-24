@@ -70,7 +70,7 @@ export function PaymentForm({ leadId, invoice, unallocated = 0, onClose }: { lea
   return (
     <Modal title={invoice ? `Payment for ${invoice.number}` : f.data.kind === 'refund' ? 'Refund' : 'Record advance'} onClose={onClose} footer={<Actions onClose={onClose} onSave={save} busy={f.processing} label="Save" />}>
       <div className="grid gap-3 sm:grid-cols-2">
-        {invoice ? <p className="text-muted sm:col-span-2">Balance: {money(invoice.balance_paise)}</p> : <p className="text-muted sm:col-span-2">An advance is matched to the invoice by itself when the invoice is issued.</p>}
+        {invoice ? <p className="text-muted sm:col-span-2">Balance: {money(invoice.balance_paise)}</p> : f.data.kind === 'receipt' && <p className="text-muted sm:col-span-2">An advance is matched to the invoice by itself when the invoice is issued.</p>}
         {!invoice && user.manage && unallocated > 0 && <Field label="Type"><Select value={f.data.kind} onChange={e => f.setData('kind', e.target.value)}><option value="receipt">Money received</option><option value="refund">Refund to customer (up to {money(unallocated)})</option></Select></Field>}
         <Field label="Amount (₹)" error={f.errors.amount_paise}><Money data-focus value={f.data.amount_paise} onChange={v => f.setData('amount_paise', v)} /></Field>
         <Field label="Paid by"><Select value={f.data.mode} onChange={e => f.setData('mode', e.target.value)}>{Object.entries(MODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>

@@ -134,6 +134,40 @@ class BillingTest extends TestCase
         $this->post("/payments/{$receipt->id}/void", ['reason' => 'x'])->assertSessionHasErrors('reason');
     }
 
+    public function test_a_credit_note_is_not_shown_as_money_received(): void
+    {
+        $lead = $this->lead();
+        $this->post("/leads/{$lead->id}/quotations", $this->document());
+        $this->post("/quotations/{$lead->quotations()->value('id')}/accept");
+        $this->post("/leads/{$lead->id}/invoices");
+        $invoice = $lead->invoices()->first();
+        $this->post("/invoices/{$invoice->id}/issue")->assertSessionHasNoErrors();
+        $credit = function (int $rate) use ($invoice) {
+            $this->post("/invoices/{$invoice->id}/credit");
+            $note = $invoice->creditNotes()->latest('id')->first();
+            $this->put("/invoices/{$note->id}", $this->document(['lines' => [['description' => 'Transport', 'qty' => 1, 'rate_paise' => $rate, 'tax_rule_id' => $this->rule()->id]]]))->assertSessionHasNoErrors();
+            $this->post("/invoices/{$note->id}/issue")->assertSessionHasNoErrors();
+        };
+        $listed = fn (string $status) => collect($this->get("/invoices?status={$status}")->viewData('page')['props']['invoices']['data'])->pluck('id')->contains($invoice->id);
+        $credit(200000);
+        $this->assertSame('unpaid', $invoice->fresh()->paymentStatus());
+        $this->assertSame([true, false, false], array_map($listed, ['unpaid', 'partial', 'paid']));
+        Billing::receive($lead, ['kind' => 'receipt', 'amount_paise' => 100000, 'mode' => 'cash', 'received_on' => today()->toDateString(), 'invoice_id' => $invoice->id]);
+        $this->assertSame('partial', $invoice->fresh()->paymentStatus());
+        $this->assertSame([false, true, false], array_map($listed, ['unpaid', 'partial', 'paid']));
+        $credit(800000);
+        $this->assertSame('credited', $invoice->fresh()->paymentStatus());
+        $this->assertSame([false, false, false], array_map($listed, ['unpaid', 'partial', 'paid']));
+    }
+
+    public function test_the_advance_cannot_be_more_than_the_total(): void
+    {
+        $lead = $this->lead();
+        $this->post("/leads/{$lead->id}/quotations", $this->document(['advance_paise' => 1180001]))->assertSessionHasErrors('advance_paise');
+        $this->assertSame(0, $lead->quotations()->count());
+        $this->post("/leads/{$lead->id}/quotations", $this->document(['advance_paise' => 1180000]))->assertSessionHasNoErrors();
+    }
+
     public function test_unconfirmed_tax_rules_block_real_invoices(): void
     {
         $lead = $this->lead();
