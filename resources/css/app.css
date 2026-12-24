@@ -79,6 +79,8 @@
     td { @apply block w-auto! min-w-0! p-0! text-left! wrap-anywhere whitespace-normal!; }
     td[data-label]::before { content: attr(data-label); @apply block text-sm font-normal text-muted; }
     td:is([data-part='title'], [data-part='wide']) { @apply col-span-full; }
+    td[data-part='title'] { @apply font-semibold; }
+    td[data-part='title'] .text-muted { @apply font-normal; }
     td[data-part='pick'] { @apply absolute top-3 right-4 z-1; }
     td[data-part='pick'] ~ td[data-part='title'] { @apply pr-10; }
     td:empty { display: none; }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Invoice;
 use App\Models\Quotation;
+use App\Models\Task;
 use App\Services\Billing;
 use App\Services\PayLinks;
 use App\Support\India;
@@ -97,6 +98,9 @@ class PublicQuotationController extends Controller
             abort_unless($quotation->status === 'sent', 409);
             $quotation->update(['status' => 'rejected', 'decided_at' => now(), 'decided_by' => 'Customer', 'decided_ip' => $request->ip()]);
             $quotation->lead?->log('quotation', "Customer declined quotation {$quotation->label()}".(! empty($data['reason']) ? ': '.$data['reason'] : ''));
+            if ($quotation->lead?->owner_id) {
+                Task::create(['lead_id' => $quotation->lead_id, 'assignee_id' => $quotation->lead->owner_id, 'title' => 'Quotation declined: ask why and offer again', 'type' => 'Call', 'priority' => 'high', 'due_at' => now()->addHour()]);
+            }
         });
 
         return redirect()->route('quote.public', $token);

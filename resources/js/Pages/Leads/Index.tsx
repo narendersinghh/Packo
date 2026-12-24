@@ -57,7 +57,8 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
         {narrowed && <><button className="link text-sm" onClick={() => setOpen('save')}>Save this filter</button><button className="link text-sm" onClick={() => go({ view: filters.view })}>Clear</button></>}
       </div>
 
-      {!isBoard && <div className="choices mb-3" role="group" aria-label="Stage">
+      {!isBoard && <Select aria-label="Stage" className="mt-0! mb-3 sm:hidden" value={filters.stage ?? ''} onChange={e => set({ stage: e.target.value })}><option value="">All stages, {total}</option>{lookups.stages.map(s => <option key={s.id} value={s.id}>{s.name}, {counts[s.id]?.leads ?? 0}</option>)}</Select>}
+      {!isBoard && <div className="choices mb-3 max-sm:hidden" role="group" aria-label="Stage">
         <button aria-pressed={!filters.stage} onClick={() => set({ stage: '' })} className="choice">All <span className="num font-normal">{total}</span></button>
         {lookups.stages.map(s => <button key={s.id} aria-pressed={+filters.stage === s.id} onClick={() => set({ stage: s.id })} className="choice"><Dot color={s.color} /> {s.name} <span className="num font-normal">{counts[s.id]?.leads ?? 0}</span></button>)}
       </div>}
