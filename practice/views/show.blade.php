@@ -20,7 +20,7 @@
             @php($mine = $m->direction === 'in')
             <div class="max-w-md rounded-lg p-2 {{ $mine ? 'ml-auto bg-good-soft' : 'mr-auto bg-surface' }}">
                 @if ($m->media_path)<p><a class="link" href="/inbox/media/{{ $m->id }}">{{ $m->media_name ?? 'File' }}</a></p>@endif
-                <p class="whitespace-pre-line">{{ $m->body ?? ($m->media_path ? '' : $m->summary()) }}</p>
+                <p class="break-words whitespace-pre-line">{!! preg_replace('~https?://[^\s<]+~', '<a class="link" href="$0">$0</a>', e($m->body ?? ($m->media_path ? '' : $m->summary()))) !!}</p>
                 @foreach ($mine ? [] : ($m->meta['reply'] ?? array_map(fn ($t) => ['id' => 'template', 'title' => $t], $m->type === 'template' ? $m->meta['buttons'] ?? [] : [])) as $b)
                 <form method="post" action="/practice/whatsapp" class="mt-1 inline-block">@csrf<input type="hidden" name="phone" value="{{ $phone }}"><input type="hidden" name="name" value="{{ $name }}"><button class="btn" name="button" value="{{ $b['id'] }}|{{ $b['title'] }}">{{ $b['title'] }}</button></form>
                 @endforeach

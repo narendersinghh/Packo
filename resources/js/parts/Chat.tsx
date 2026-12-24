@@ -10,11 +10,11 @@ export interface Message {
   media: { url: string; mime: string; name: string | null } | null; media_note: string | null; buttons: string[] | null; reaction: string | null; removed: boolean; edited: boolean; location: [number, number] | null; unsure: boolean
 }
 export interface Chat {
-  id: number; phone: string | null; name: string; mode: 'person' | 'bot' | 'ai'; ai_ready: boolean; suggested: Suggested | null; unread: number; last_in_at: string | null; opted_out_at: string | null; marketing_stopped_at: string | null; assignee_id: number | null
+  id: number; phone: string | null; name: string; first_name: string; mode: 'person' | 'bot' | 'ai'; ai_ready: boolean; suggested: Suggested | null; unread: number; last_in_at: string | null; opted_out_at: string | null; marketing_stopped_at: string | null; assignee_id: number | null
   lead: { id: number; number: number; name: string; open: boolean } | null; blocked: string | null; messages: Message[]; more: boolean
 }
 export interface Reply { id: number; title: string; body: string }
-export interface Slot { key: string; name: string; part: string; label: string; example: string | null }
+export interface Slot { key: string; name: string; part: string; label: string; says: string; example: string | null }
 export interface Template {
   id: number; name: string; alias: string | null; language: string; category: string; status: string; reason: string | null; text: string; buttons: string[]; slots: Slot[]
   map: Record<string, { field?: string | null; fallback?: string | null }>; problem: string | null; header: string | null; header_name: string | null; values?: Record<string, string>
@@ -43,7 +43,7 @@ export function usePulse(pulse: number, only: string[]) {
 }
 
 /** The template with its variables filled in. Empty ones show their name. */
-export const fillText = (t: Pick<Template, 'text' | 'slots'>, values: Record<string, string> = {}) => t.text.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key] || (t.slots.find(s => s.key === key)?.label ? `[${t.slots.find(s => s.key === key)!.label}]` : all))
+export const fillText = (t: Pick<Template, 'text' | 'slots'>, values: Record<string, string> = {}) => t.text.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key] || (t.slots.find(s => s.key === key)?.says ? `[${t.slots.find(s => s.key === key)!.says}]` : all))
 
 const LINK = /(https?:\/\/[^\s<]+[^\s<.,)!?])/
 const Linked = ({ text }: { text: string }) => <>{text.split(LINK).map((x, i) => (i % 2 ? <a key={i} href={x} target="_blank" rel="noopener noreferrer" className="underline break-all">{x}</a> : <Fragment key={i}>{x}</Fragment>))}</>
@@ -100,7 +100,7 @@ export function TemplateForm({ chat, lead, onClose }: { chat?: number; lead?: nu
         {error && <Note tone="bad">{error}</Note>}
         {!list ? <p className="text-muted">Loading</p> : !list.length ? !error && <Note tone="warn">There is no approved template yet. A manager can get them from Meta under Campaigns, Templates.</Note> : t && <>
           <Field label="Template"><Select value={id} onChange={e => pick(list.find(x => x.id === +e.target.value))}>{list.map(x => <option key={x.id} value={x.id}>{x.alias ?? x.name} ({x.language})</option>)}</Select></Field>
-          {t.slots.map(s => <Field key={s.key} label={s.label} hint={!values[s.key] && s.example ? `For example: ${s.example}` : undefined}><Input value={values[s.key] ?? ''} onChange={e => setValues({ ...values, [s.key]: e.target.value })} /></Field>)}
+          {t.slots.map(s => <Field key={s.key} label={s.says} hint={!values[s.key] && s.example ? `For example: ${s.example}` : undefined}><Input value={values[s.key] ?? ''} onChange={e => setValues({ ...values, [s.key]: e.target.value })} /></Field>)}
           <div><p className="label">The customer sees</p><div className="mt-1 rounded-xl bg-accent-soft px-3 py-2">{t.header && <p className="mb-1 text-sm text-muted">{t.header_name}</p>}<p className="break-words whitespace-pre-line">{fillText(t, values)}</p>{t.buttons.length > 0 && <p className="mt-1.5 flex flex-wrap gap-1.5">{t.buttons.map(b => <span key={b} className="rounded-md border border-line bg-surface px-2 py-0.5 text-sm">{b}</span>)}</p>}</div></div>
           {t.category === 'MARKETING' && <p className="text-sm text-muted">This is an offer. Meta charges more for offers, and customers can stop them.</p>}
         </>}
@@ -168,7 +168,7 @@ export function Conversation({ chat, replies, className }: { chat: Chat; replies
     stick.current = true
     router.post(`/inbox/${chat.id}/messages`, { body: text, file }, { ...opt, forceFormData: !!file, onStart: () => { setBusy(true); setError('') }, onFinish: () => setBusy(false), onSuccess: () => { setText(''); setFile(null) }, onError: e => setError(Object.values(e)[0]) })
   }
-  const insert = (body: string) => { const first = chat.name.startsWith('+') || !chat.phone && chat.name === 'Hidden number' ? '' : chat.name.split(' ')[0]; setText(t => (t ? `${t} ` : '') + body.replaceAll('{name}', first)); setOpen(null); setTimeout(() => area.current?.focus(), 50) }
+  const insert = (body: string) => { setText(t => (t ? `${t} ` : '') + body.replaceAll('{name}', chat.first_name)); setOpen(null); setTimeout(() => area.current?.focus(), 50) }
   let day = ''
   return (
     <div className={cx('flex min-h-0 flex-col', className)}>

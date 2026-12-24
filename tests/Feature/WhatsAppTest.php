@@ -221,6 +221,15 @@ class WhatsAppTest extends TestCase
         $this->assertSame('Quotation sent', $quote->fresh()->alias);
     }
 
+    public function test_people_are_greeted_by_their_own_name(): void
+    {
+        $names = ['Asha Nair' => 'Asha', 'Mr Joseph Thomas' => 'Joseph', 'Dr. Mrs. Rao' => 'Rao', 'Mrinal Sen' => 'Mrinal', ' ' => '', '+919000033445' => '', 'श्रीमती राव' => 'श्रीमती'];
+        $this->assertSame($names, array_combine(array_keys($names), array_map(WaTemplate::firstName(...), array_keys($names))));
+        $this->connect();
+        $this->post('/campaigns/templates/sync');
+        $this->assertNull(WhatsApp::template($this->lead(['name' => '+919000000001']), 'welcome'), 'Nobody is greeted with a phone number.');
+    }
+
     public function test_a_lost_answer_never_sends_the_message_twice(): void
     {
         $this->connect();
