@@ -65,7 +65,7 @@ export default function ImportLeads({ onClose }: { onClose: () => void }) {
     <Modal wide title="Import leads" onClose={onClose} footer={result ? <button className="btn-primary" onClick={onClose}>Done</button> : <><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!body.length || map.name == null || map.phone == null || !!busy} onClick={send}>{busy ? `Working on row ${busy}` : `Import ${body.length || ''} leads`}</button></>}>
       <div className="space-y-4">
         {error && <Note tone="bad">{error}</Note>}
-        {result ? <><Note tone="good">{result.added} leads added. {result.duplicates} skipped because the phone number is already in Packo.</Note>
+        {result ? <><Note tone="good">{result.added} {result.added === 1 ? 'lead' : 'leads'} added. {result.duplicates} skipped because the phone number is already in Packo.</Note>
           {result.sources.length > 0 && <Note tone="warn">Packo does not know these sources, so the leads got {source ? 'the source you chose' : 'no source'}: {result.sources.slice(0, 10).join(', ')}. You can add sources in Settings.</Note>}
           {result.errors.length > 0 && <div><p className="font-semibold">{result.errors.length} rows need fixing</p><ul className="mt-1 text-muted">{result.errors.slice(0, 20).map(e => <li key={e.row}>Row {e.row}: {e.message}</li>)}</ul></div>}</>
           : <>
