@@ -258,7 +258,7 @@ class Billing
             $payment->allocations()->delete();
             $payment->update(['voided_at' => now(), 'voided_by' => auth()->id(), 'void_reason' => $reason]);
             Invoice::whereIn('id', $invoices)->get()->each->refreshBalance();
-            $payment->lead?->log('payment', "Receipt {$payment->number} cancelled: {$reason}");
+            $payment->lead?->log('payment', ($payment->kind === 'refund' ? 'Refund' : 'Receipt')." {$payment->number} cancelled: {$reason}");
             AuditLog::record('payment cancelled', $payment, null, "{$payment->number}: {$reason}");
         });
     }

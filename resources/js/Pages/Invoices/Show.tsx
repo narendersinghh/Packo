@@ -1,11 +1,11 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import { FileText, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { date, MODES, money, plain, useShared, waLink, type Line, type TaxRule } from '../../lib'
+import { date, MODES, money, useShared, waLink, type Line, type TaxRule } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
 import { BranchField, useHomeState } from '../../parts/Branch'
 import LineEditor, { blankLine, defaultRule } from '../../parts/LineEditor'
-import { PAY_TONE } from '../../parts/tones'
+import { PAY_LABEL, PAY_TONE } from '../../parts/tones'
 import { Area, Badge, Card, Confirm, Empty, Field, Input, Note, Page, Select } from '../../ui'
 
 function Show({ invoice: i, lead, taxRules, unallocated }: { invoice: any; lead: any; taxRules: TaxRule[]; unallocated: number }) {
@@ -24,7 +24,7 @@ function Show({ invoice: i, lead, taxRules, unallocated }: { invoice: any; lead:
   // Save first, so the issued document always matches what is on the screen.
   const issue = () => { setOpen(null); setError(''); f.put(`/invoices/${i.id}`, { preserveScroll: true, onSuccess: () => router.post(`/invoices/${i.id}/issue`, {}, { preserveScroll: true, onError: e => setError(Object.values(e)[0]) }) }) }
   return (
-    <Page back={{ href: `/leads/${lead.id}?tab=billing`, label: lead.name }} title={i.number ? `${name} ${i.number}` : `${name} draft`} note={<span className="flex flex-wrap items-center gap-2"><Badge tone={PAY_TONE[i.pay_status]}>{i.pay_status === 'partial' ? 'Part paid' : plain(i.pay_status)}</Badge>{credit && i.original && <span>Against <Link className="link" href={`/invoices/${i.original.id}`}>{i.original.number}</Link></span>}{!credit && locked && i.balance_paise > 0 && <span>Balance {money(i.balance_paise)}</span>}</span>} actions={<>
+    <Page back={{ href: `/leads/${lead.id}?tab=billing`, label: lead.name }} title={i.number ? `${name} ${i.number}` : `${name} draft`} note={<span className="flex flex-wrap items-center gap-2"><Badge tone={PAY_TONE[i.pay_status]}>{PAY_LABEL[i.pay_status]}</Badge>{credit && i.original && <span>Against <Link className="link" href={`/invoices/${i.original.id}`}>{i.original.number}</Link></span>}{!credit && locked && i.balance_paise > 0 && <span>Balance {money(i.balance_paise)}</span>}</span>} actions={<>
       <a className="btn" href={`/invoices/${i.id}/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a>
       {locked && !credit && i.balance_paise > 0 && <a className="btn" href={waLink(i.customer_phone ?? lead.phone, `Hello ${i.customer_name}, the balance on invoice ${i.number} from ${company.name} is ${money(i.balance_paise)}${i.due_date ? `, due on ${date(i.due_date)}` : ''}.`)} target="_blank" rel="noopener">Remind on WhatsApp</a>}
       {locked && !credit && user.manage && <button className="btn" onClick={() => router.post(`/invoices/${i.id}/credit`)}>Credit note</button>}

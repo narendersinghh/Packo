@@ -69,7 +69,7 @@ export const compact = (paise: number) => {
 export const toPaise = (v: string | number) => Math.round((parseFloat(String(v)) || 0) * 100)
 export const toRupees = (paise?: number | null) => (paise ? String(paise / 100) : '')
 export const plain = (s?: string | null) => { const t = (s ?? '').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
-export const minutes = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m` : sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`)
+export const minutes = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m` : sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`)
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 export const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 export const waLink = (phone: string, text = '') => {
@@ -89,13 +89,18 @@ export function preview(lines: Line[], rules: TaxRule[], discount: number, sameS
   const subtotal = amounts.reduce((a, b) => a + b, 0)
   const off = Math.min(Math.max(0, discount), subtotal)
   let tax = 0
+  let left = off
   lines.forEach((l, i) => {
     const rule = rules.find(r => r.id === l.tax_rule_id)
     const rate = (rule?.mode ?? l.tax_mode) === 'forward' ? (rule?.rate ?? l.tax_rate ?? 0) : 0
-    const taxable = subtotal ? amounts[i] - (off * amounts[i]) / subtotal : 0
+    // Whole paise for each line and the rest on the last one, or the tax here can differ from the saved one by a few paise.
+    const share = Math.min(amounts[i], i === lines.length - 1 ? left : subtotal ? Math.floor((off * amounts[i]) / subtotal) : 0)
+    left -= share
+    const taxable = amounts[i] - share
     tax += sameState ? 2 * Math.round((taxable * rate) / 200) : Math.round((taxable * rate) / 100)
   })
-  return { subtotal, discount: off, tax, total: Math.round((subtotal - off + tax) / 100) * 100 }
+  const total = Math.round((subtotal - off + tax) / 100) * 100
+  return { subtotal, discount: off, tax, round: total - (subtotal - off + tax), total }
 }
 
 export interface Look { corners: string; look: string }
@@ -105,11 +110,3 @@ export interface Theme extends Look { logo: string | null }
 export const xsrf = () => decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
 
 /** How much of a stage colour can stay so that white letters on it are easy to read. Yellow needs far more black than blue. */
-export const shade = (hex: string) => {
-  const light = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-  for (let keep = 82; keep > 20; keep -= 4) {
-    const [r, g, b] = light.map(c => { const x = c * keep / 100; return x <= 0.04 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
-    if (1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.6) return keep
-  }
-  return 20
-}

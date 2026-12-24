@@ -21,7 +21,7 @@ function Setup({ t, fields, onClose }: { t: Template; fields: Record<string, str
         {t.slots.map(s => <div key={s.key} className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2">
           <Field label={`${s.label} comes from`} hint={s.example ? `Meta's example: ${s.example}` : undefined}><Select value={f.data.map[s.key].field} onChange={e => set(s.key, { field: e.target.value })}><option value="">Typed each time</option>{Object.entries(fields).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
           <Field label="When that is empty, write" hint="Leave empty to not send the message then."><Input value={f.data.map[s.key].fallback} maxLength={200} onChange={e => set(s.key, { fallback: e.target.value })} /></Field></div>)}
-        <div><p className="label">Text</p><p className="mt-1 rounded-xl bg-accent-soft px-3 py-2 break-words whitespace-pre-line">{fillText(t)}</p><p className="mt-1 text-sm text-muted">The text itself can only be changed in WhatsApp Manager.</p></div>
+        <div><p className="label">Text</p><p className="mt-1 rounded-xl bg-accent-soft px-3 py-2 break-words whitespace-pre-line">{fillText(t, Object.fromEntries(t.slots.map(s => [s.key, `[${s.label}]`])))}</p><p className="mt-1 text-sm text-muted">The text itself can only be changed in WhatsApp Manager.</p></div>
       </div>
     </Modal>
   )

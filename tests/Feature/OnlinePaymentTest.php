@@ -226,6 +226,28 @@ class OnlinePaymentTest extends TestCase
         $this->assertSame($invoice->id, PayLink::latest('id')->value('invoice_id'));
     }
 
+    public function test_staff_and_the_quotation_page_give_the_same_link_for_an_invoice_and_the_customer_sees_that_it_is_paid(): void
+    {
+        $this->connect();
+        $lead = $this->lead();
+        $this->post("/leads/{$lead->id}/quotations", $this->document(['advance_paise' => 300000, 'notes' => 'Mind the piano']))->assertSessionHasNoErrors();
+        $path = parse_url($this->post("/quotations/{$lead->quotations()->value('id')}/link")->getSession()->get('link'), PHP_URL_PATH);
+        $this->get($path)->assertSee('Mind the piano');
+        $this->post("{$path}/accept", ['name' => 'Asha Nair', 'agree' => '1']);
+        $this->get($path)->assertDontSee('We have received your advance');
+        Billing::receive($lead, ['kind' => 'receipt', 'amount_paise' => 300000, 'mode' => 'cash', 'received_on' => today()->toDateString()]);
+        $this->get($path)->assertSee('We have received your advance of ₹3,000');
+        $this->post("/leads/{$lead->id}/invoices");
+        $invoice = $lead->invoices()->first();
+        $this->post("/invoices/{$invoice->id}/issue")->assertSessionHasNoErrors();
+        $link = $this->link($lead, 880000, $invoice->refresh());
+        $this->get("{$path}/pay")->assertRedirect($link->url);
+        $this->assertSame(1, PayLink::where('status', 'open')->count());
+        $this->paid($link);
+        $this->on($this->admin);
+        $this->get($path)->assertSee("Invoice {$invoice->number} is fully paid");
+    }
+
     public function test_only_the_right_people_and_company_reach_a_link(): void
     {
         $this->connect();

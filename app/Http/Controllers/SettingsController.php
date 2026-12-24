@@ -88,13 +88,13 @@ class SettingsController extends Controller
         $company = app(Tenant::class)->id();
         $unique = fn (string $table) => Rule::unique($table, 'name')->where('company_id', $company)->ignore($id);
         $data = $request->validate(match ($list) {
-            'stages' => ['name' => 'required|string|max:60', 'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'kind' => ['required', Rule::in(['open', 'booked', 'won', 'lost'])], 'is_initial' => 'boolean'],
+            'stages' => ['name' => 'required|string|max:60', 'kind' => ['required', Rule::in(['open', 'booked', 'won', 'lost'])], 'is_initial' => 'boolean'],
             'sources' => ['name' => ['required', 'string', 'max:60', $unique('sources')]], 'reasons' => ['name' => ['required', 'string', 'max:80', $unique('lost_reasons')]],
             'fields' => ['label' => 'required|string|max:60', 'type' => ['required', Rule::in(CustomField::TYPES)], 'options' => 'nullable|required_if:type,dropdown|array|max:40', 'options.*' => 'string|max:60', 'required' => 'boolean', 'active' => 'boolean'],
             'items' => ['room' => 'required|string|max:40', 'name' => 'required|string|max:80', 'cft' => 'required|numeric|between:0,9999'],
             'taxes' => ['name' => 'required|string|max:100', 'sac' => 'nullable|digits_between:4,8', 'rate' => 'required|numeric|between:0,40', 'mode' => ['required', Rule::in(['forward', 'reverse', 'exempt'])], 'note' => 'nullable|string|max:300',
                 'effective_from' => 'required|date|'.self::DAY, 'effective_to' => 'nullable|date|after_or_equal:effective_from|'.self::DAY, 'confirmed' => 'boolean'],
-        });
+        }, ['options.required_if' => 'Write at least one choice.']);
         $record = $id ? $class::findOrFail($id) : new $class;
 
         DB::transaction(function () use ($record, $data, $list, $id) {

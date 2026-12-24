@@ -26,7 +26,7 @@ export default function AdReport({ filters, by, period, total, again, rows }: { 
   const numbered = ['campaign', 'ad', 'form'].includes(by)
   const cells = (r: Omit<Row, 'id' | 'name' | 'source_id'>) => <><td className="td num text-right">{r.total}</td><td className="td num text-right">{r.booked}</td><td className="td num text-right font-semibold">{pct(r.booked, r.total)}</td><td className="td num text-right">{compact(r.value)}</td><td className="td num text-right">{r.lost}</td></>
   return (
-    <Page title="Reports" note="Which sources, campaigns and ads bring bookings." actions={<>
+    <Page title="Ad report" note="Which sources, campaigns and ads bring bookings." actions={<>
       <Select aria-label="Source" className="mt-0! w-auto!" value={filters.source ?? ''} onChange={e => set({ source: e.target.value })}><option value="">All sources</option>{lookups.sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
       <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => set({ period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></>}>
       <Head title="Ad report" />

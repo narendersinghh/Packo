@@ -41,9 +41,9 @@ class VendorController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('vendors')->where('company_id', app(Tenant::class)->id())->ignore($vendor?->id)], 'kind' => ['required', Rule::in(array_keys(Vendor::KINDS))],
-            'contact_name' => 'nullable|string|max:120', 'phone' => 'nullable|string|max:20', 'email' => 'nullable|email|max:255', 'address' => 'nullable|string|max:400', 'gstin' => ['nullable', 'regex:'.India::GSTIN], 'notes' => 'nullable|string|max:1000', 'active' => 'boolean',
+            'contact_name' => 'nullable|string|max:120', 'phone' => ['nullable', 'string', 'max:20', self::PHONE], 'email' => 'nullable|email|max:255', 'address' => 'nullable|string|max:400', 'gstin' => ['nullable', 'regex:'.India::GSTIN], 'notes' => 'nullable|string|max:1000', 'active' => 'boolean',
             'bank' => 'array', 'bank.*' => 'nullable|string|max:120',
-        ], ['name.unique' => 'A vendor with this name is already in the list.', 'gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.']);
+        ], ['name.unique' => 'A vendor with this name is already in the list.', 'phone.regex' => self::PHONE_WORDS, 'gstin.regex' => 'This GSTIN does not look right. It has 15 letters and digits.']);
         if (array_key_exists('bank', $data)) {
             $data['bank_details'] = collect($data['bank'])->only('holder', 'account', 'ifsc', 'bank', 'upi')->filter()->all() ?: null;
             unset($data['bank']);

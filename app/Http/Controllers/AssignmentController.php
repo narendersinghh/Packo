@@ -61,11 +61,11 @@ class AssignmentController extends Controller
         $date = 'required|date_format:Y-m-d';
         $data = $request->validate([
             'vehicles' => 'present|array|max:20', 'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', $this->own('vehicles')], 'vehicles.*.from_date' => $date, 'vehicles.*.to_date' => $date.'|after_or_equal:vehicles.*.from_date',
-            'vehicles.*.driver_id' => ['nullable', 'integer', $this->own('workers')], 'vehicles.*.driver_name' => 'nullable|string|max:80', 'vehicles.*.driver_phone' => 'nullable|string|max:20', 'vehicles.*.driver_days' => 'nullable|numeric|between:0,365',
+            'vehicles.*.driver_id' => ['nullable', 'integer', $this->own('workers')], 'vehicles.*.driver_name' => 'nullable|string|max:80', 'vehicles.*.driver_phone' => ['nullable', 'string', 'max:20', self::PHONE], 'vehicles.*.driver_days' => 'nullable|numeric|between:0,365',
             'vehicles.*.vendor_id' => ['nullable', 'integer', $this->own('vendors')], 'vehicles.*.hire_paise' => 'nullable|integer|min:0|max:99999999999', 'vehicles.*.hire_tax_paise' => 'nullable|integer|min:0|lte:vehicles.*.hire_paise',
             'crew' => 'present|array|max:60', 'crew.*.worker_id' => ['required', 'integer', 'distinct', $this->own('workers')], 'crew.*.from_date' => $date, 'crew.*.to_date' => $date.'|after_or_equal:crew.*.from_date', 'crew.*.days' => 'nullable|numeric|between:0,365',
             ...$more,
-        ], ['vehicles.*.vehicle_id.required' => 'Choose a vehicle in every row.', 'vehicles.*.vehicle_id.distinct' => 'The same vehicle is in the list twice.', 'crew.*.worker_id.required' => 'Choose a person in every row.', 'crew.*.worker_id.distinct' => 'The same person is in the crew twice.',
+        ], ['vehicles.*.driver_phone.regex' => 'The phone of the driver needs at least 10 digits.', 'vehicles.*.vehicle_id.required' => 'Choose a vehicle in every row.', 'vehicles.*.vehicle_id.distinct' => 'The same vehicle is in the list twice.', 'crew.*.worker_id.required' => 'Choose a person in every row.', 'crew.*.worker_id.distinct' => 'The same person is in the crew twice.',
             '*.*.from_date.*' => 'Fill in the first day of every row.', '*.*.to_date.after_or_equal' => 'The last day must be on or after the first day.', '*.*.to_date.*' => 'Fill in the last day of every row.', 'vehicles.*.hire_tax_paise.lte' => 'The GST cannot be more than the hire amount.']);
         foreach (['vehicles', 'crew'] as $list) {
             $data[$list] = array_values($data[$list]);
@@ -138,11 +138,13 @@ class AssignmentController extends Controller
         $leads = Lead::withTrashed()->visibleTo($user)->whereKey($bookings->pluck('lead_id')->unique())->get(['id', 'name', 'pickup_city', 'drop_city'])->keyBy('id');
         $route = fn ($l) => implode(' to ', array_filter([$l?->pickup_city, $l?->drop_city]));
         $busyIds = $bookings->pluck('id')->unique();
+        // Only an end before the last day on the board.
+        $ending = fn ($day) => $day && $day->toDateString() < $b ? $day->toDateString() : null;
         $rows = $by === 'vehicle'
             ? Vehicle::where(fn ($q) => $q->where('active', true)->orWhereIn('id', $busyIds))->with('documents')->orderBy('ownership', 'desc')->orderBy('number')->get()->map(fn ($v) => ['id' => $v->id, 'name' => $v->number,
-                'detail' => implode(', ', array_filter([$v->type, $v->capacity_cft ? ($v->capacity_cft + 0).' CFT' : null, $v->ownership === 'hired' ? 'hired' : null])), 'expired' => $v->documents->contains(fn ($d) => $d->expires_on && $d->expires_on->toDateString() < $b)])
+                'detail' => implode(', ', array_filter([$v->type, $v->capacity_cft ? ($v->capacity_cft + 0).' CFT' : null, $v->ownership === 'hired' ? 'hired' : null])), 'ends' => $ending($v->documents->min('expires_on'))])
             : Worker::where(fn ($q) => $q->where('active', true)->orWhereIn('id', $busyIds))->orderBy('role')->orderBy('name')->get()->map(fn ($w) => ['id' => $w->id, 'name' => $w->name, 'detail' => Worker::ROLES[$w->role], 'phone' => $w->phone,
-                'expired' => $w->role === 'driver' && $w->licence_expires_on && $w->licence_expires_on->toDateString() < $b]);
+                'ends' => $w->role === 'driver' ? $ending($w->licence_expires_on) : null]);
 
         // Jobs that load in these days and still miss something.
         $jobs = $this->visible(Move::query())->whereIn('status', ['booked', 'packing'])->whereBetween('loading_date', [$a, $b])->with('lead:id,name,pickup_city,drop_city')->orderBy('loading_date')->limit(200)

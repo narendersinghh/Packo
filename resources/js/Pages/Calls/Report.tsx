@@ -2,7 +2,7 @@ import { Head, router } from '@inertiajs/react'
 import { ReportTabs } from '../../parts/ReportTabs'
 import { compact, cx, minutes, PERIODS, plain, shortDate, useShared } from '../../lib'
 import { userName } from '../../parts/forms'
-import { Bars, Card, Check, Empty, go, Page, Select, Table, Tabs } from '../../ui'
+import { Bars, Card, Check, Empty, go, Page, Select, Table } from '../../ui'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const pct = (n: number | null) => (n == null ? '' : `${n}%`)
@@ -30,9 +30,9 @@ function Hours({ hours }: { hours: { day: number; hour: number; calls: number; c
   const columns = Array.from({ length: to - from + 1 }, (_, i) => from + i)
   const best = [...hours].filter(h => h.calls >= 5).sort((a, b) => b.connected / b.calls - a.connected / a.calls)[0]
   return <>
-    <div className="relative overflow-x-auto"><table className="w-full min-w-140 table-fixed border-separate border-spacing-0.5 text-center text-sm"><caption className="sr-only">Calls made by weekday and hour</caption>
-      <thead><tr><th className="w-10"><span className="sr-only">Day</span></th>{columns.map(h => <th key={h} scope="col" className="font-normal text-muted">{clock(h)}</th>)}</tr></thead>
-      <tbody>{DAYS.map((d, i) => <tr key={d}><th scope="row" className="text-left font-normal text-muted">{d}</th>{columns.map(h => { const x = at.get(`${i}-${h}`); const share = x ? x.connected / x.calls : 0; return <td key={h} title={x ? `${d} ${clock(h)}: ${x.calls} calls, spoke ${x.connected}` : undefined} className={cx('num h-8 rounded-sm', share > 0.6 && 'text-brand-ink')} style={{ background: x ? `color-mix(in srgb, var(--c-brand) ${share > 0.6 ? Math.round(60 + share * 40) : Math.round(8 + share * 32)}%, var(--c-surface))` : 'var(--c-soft)' }}>{x?.calls ?? ''}{x && <span className="sr-only"> calls, spoke {x.connected}</span>}</td> })}</tr>)}</tbody></table></div>
+    <table className="w-full max-w-2xl table-fixed border-separate border-spacing-0.5 text-center text-sm"><caption className="sr-only">Calls made by hour and weekday</caption>
+      <thead><tr><th className="w-13"><span className="sr-only">Hour</span></th>{DAYS.map(d => <th key={d} scope="col" className="font-normal text-muted">{d}</th>)}</tr></thead>
+      <tbody>{columns.map(h => <tr key={h}><th scope="row" className="text-left font-normal whitespace-nowrap text-muted">{clock(h)}</th>{DAYS.map((d, i) => { const x = at.get(`${i}-${h}`); const share = x ? x.connected / x.calls : 0; return <td key={d} title={x ? `${d} ${clock(h)}: ${x.calls} calls, spoke ${x.connected}` : undefined} className={cx('num h-7 rounded-sm', share > 0.6 && 'text-brand-ink')} style={{ background: x ? `color-mix(in srgb, var(--c-brand) ${share > 0.6 ? Math.round(60 + share * 40) : Math.round(8 + share * 32)}%, var(--c-surface))` : 'var(--c-soft)' }}>{x?.calls ?? ''}{x && <span className="sr-only"> calls, spoke {x.connected}</span>}</td> })}</tr>)}</tbody></table>
     <p className="mt-2 text-sm text-muted">The number is calls made. A darker box means that more of them were answered.{best && ` Best so far: ${DAYS[best.day]} at ${clock(best.hour)}, ${Math.round((best.connected / best.calls) * 100)}% answered.`}</p>
   </>
 }
@@ -44,7 +44,7 @@ export default function Report({ period, person, people, hours, trend, outcomes,
   const right = (l: string) => <th className="th text-right">{l}</th>
   const set = (p: Record<string, any>) => go({ period, person: user.manage ? person : undefined, ...p })
   return (
-    <Page title="Reports" actions={<>
+    <Page title="Call report" actions={<>
       {user.manage && <Select aria-label="Person" className="mt-0! w-auto!" value={person ?? ''} onChange={e => set({ person: e.target.value })}><option value="">Everyone</option>{lookups.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
       <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => set({ period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></>}>
       <Head title="Call report" />

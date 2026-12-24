@@ -23,7 +23,7 @@
     @if ($report->$s['damage'] ?? null)<p><b>Damage notes {{ strtolower($l) }}:</b> {!! nl2br(e($report->$s['damage'])) !!}</p>@endif
 @endforeach
 <div class="gap"></div><div class="gap"></div>
-<table><tr>@foreach ($stages as $s => $l)<td width="50%"><span class="cap">{{ $l }}: customer signature</span><br><br><br>{{ $report->$s['person'] ?? '' }}</td>@endforeach</tr>
+<table><tr>@foreach ($stages as $s => $l)<td width="50%"><span class="cap">{{ $l }}: customer signature</span><br>{{ $report->$s['person'] ?? '' }}<br><br><br></td>@endforeach</tr>
     <tr>@foreach ($stages as $s => $l)<td><span class="cap">{{ $l }}: company signature</span><br><br></td>@endforeach</tr></table>
 @foreach ($stages as $s => $l)
     @if (($pictures[$s] ?? collect())->isNotEmpty())

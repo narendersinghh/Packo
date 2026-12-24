@@ -37,10 +37,10 @@ export default function Show({ claim, lead, next }: { claim: any; lead: any; nex
   const [busy, setBusy] = useState(false)
   const open = ['new', 'checking'].includes(claim.status)
   const steps = next.filter(s => user.manage || (claim.status === 'new' && s === 'checking'))
-  const act = (s: string) => (s === 'checking' ? router.post(`/claims/${claim.id}/status`, { status: s }, { preserveScroll: true }) : setTo(s))
+  const act = (s: string) => (s === 'checking' || claim.status === 'settled' ? router.post(`/claims/${claim.id}/status`, { status: s }, { preserveScroll: true }) : setTo(s))
   return (
     <Page back={{ href: '/claims', label: 'Damage claims' }} title={`Claim ${claim.number}`} note={<><Link className="link" href={`/leads/${lead.id}`}>{lead.name}</Link>, <a className="link" href={telLink(lead.phone)}>{lead.phone}</a>, job <Link className="link" href={`/jobs/${claim.move_id}`}>{claim.move.number}</Link></>}
-      actions={<>{open && <button className="btn" onClick={() => setEdit(true)}>Change</button>}{steps.map(s => <button key={s} className={s === 'approved' || s === 'settled' ? 'btn-primary' : 'btn'} onClick={() => act(s)}>{s === 'checking' && claim.status === 'new' ? 'Start checking' : STEP[s]}</button>)}</>}>
+      actions={<>{open && <button className="btn" onClick={() => setEdit(true)}>Change</button>}{steps.map(s => <button key={s} className={claim.status !== 'settled' && (s === 'approved' || s === 'settled') ? 'btn-primary' : 'btn'} onClick={() => act(s)}>{s === 'checking' && claim.status === 'new' ? 'Start checking' : claim.status === 'settled' ? 'Not paid yet' : STEP[s]}</button>)}</>}>
       <Head title={`Claim ${claim.number}`} />
       {open && !user.manage && <Note className="mb-4">A manager decides the amount.</Note>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">

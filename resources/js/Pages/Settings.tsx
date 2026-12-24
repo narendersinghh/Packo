@@ -1,14 +1,13 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { cx, date, plain, today, useShared, type Stage } from '../lib'
-import { Area, Badge, Card, Check, Confirm, Dot, Field, Input, Modal, Note, Page, Select } from '../ui'
+import { date, plain, today, useShared, type Stage } from '../lib'
+import { Area, Badge, Card, Check, Confirm, Dot, Field, Input, Modal, Note, Page, Select, Tabs } from '../ui'
 
 const TABS: [string, string][] = [['company', 'Company'], ['tax', 'Tax rules'], ['rates', 'Rates'], ['stages', 'Stages'], ['lists', 'Sources and reasons'], ['fields', 'Your fields'], ['items', 'Survey items'], ['documents', 'Numbers and terms']]
 /** Settings with a page of their own. */
-const MORE: [string, string][] = [['/branches', 'Branches'], ['/rate-cards', 'Rate cards'], ['/moving-settings', 'Risk, claims and reviews'], ['/email-templates', 'Email templates']]
 const opt = { preserveScroll: true, preserveState: true }
-type Def = [key: string, label: string, type?: 'text' | 'number' | 'date' | 'color' | 'check' | 'area' | [string, string][], hint?: string]
+type Def = [key: string, label: string, type?: 'text' | 'number' | 'date' | 'check' | 'area' | [string, string][], hint?: string]
 
 /** One small form for every list in Settings. */
 function Editor({ list, title, defs, item, onClose }: { list: string; title: string; defs: Def[]; item: Record<string, any>; onClose: () => void }) {
@@ -16,9 +15,9 @@ function Editor({ list, title, defs, item, onClose }: { list: string; title: str
   const save = () => { f.transform(d => ({ ...d, ...(typeof d.options === 'string' ? { options: d.options.split(',').map((x: string) => x.trim()).filter(Boolean) } : {}) })); f.post(`/settings/list/${list}`, { ...opt, onSuccess: onClose }) }
   return (
     <Modal title={title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing} onClick={save}>Save</button></>}>
-      <div className="space-y-3">{defs.map(([k, label, type = 'text', hint], n) => type === 'check' ? <div key={k}><Check label={label} checked={!!f.data[k]} onChange={e => f.setData(k, e.target.checked)} />{hint && <p className="text-sm text-muted">{hint}</p>}</div> : (
+      <form className="space-y-3" onSubmit={e => { e.preventDefault(); save() }}>{defs.map(([k, label, type = 'text', hint], n) => type === 'check' ? <div key={k}><Check label={label} checked={!!f.data[k]} onChange={e => f.setData(k, e.target.checked)} />{hint && <p className="text-sm text-muted">{hint}</p>}</div> : (
         <Field key={k} label={label} hint={hint} error={f.errors[k]}>{Array.isArray(type) ? <Select value={f.data[k]} onChange={e => f.setData(k, e.target.value)}>{type.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select> : type === 'area' ? <Area value={f.data[k]} onChange={e => f.setData(k, e.target.value)} />
-          : <Input data-focus={!n || undefined} type={type === 'number' ? 'text' : type} inputMode={type === 'number' ? 'decimal' : undefined} className={type === 'color' ? 'h-11 w-20! p-1!' : ''} value={Array.isArray(f.data[k]) ? f.data[k].join(', ') : f.data[k]} onChange={e => f.setData(k, e.target.value)} />}</Field>))}</div>
+          : <Input data-focus={!n || undefined} type={type === 'number' ? 'text' : type} inputMode={type === 'number' ? 'decimal' : undefined} value={Array.isArray(f.data[k]) ? f.data[k].join(', ') : f.data[k]} onChange={e => f.setData(k, e.target.value)} />}</Field>))}<button type="submit" hidden /></form>
     </Modal>
   )
 }
@@ -68,10 +67,10 @@ function Stages() {
   const s = lookups.stages
   const swap = (i: number, by: number) => { const ids = s.map(x => x.id); [ids[i], ids[i + by]] = [ids[i + by], ids[i]]; router.post('/settings/stages/order', { ids }, opt) }
   return (
-    <Card title="Stages" actions={<button className="btn" onClick={() => setEdit({ color: '#0284c7', kind: 'open' })}><Plus size={16} aria-hidden /> Add stage</button>} flush>
+    <Card title="Stages" actions={<button className="btn" onClick={() => setEdit({ kind: 'open' })}><Plus size={16} aria-hidden /> Add stage</button>} flush>
       <ol className="divide-y divide-line">{s.map((x, i) => <li key={x.id} className="flex items-center gap-2 px-4 py-1.5"><Dot color={x.color} /><span className="min-w-0 flex-1">{x.name} {x.is_initial && <Badge tone="info">First</Badge>} {x.kind !== 'open' && <Badge tone={x.kind === 'lost' ? 'bad' : 'good'}>{{ booked: 'Counts as booked', won: 'Move finished', lost: 'Lost' }[x.kind]}</Badge>}</span>
         <button className="btn-icon" disabled={!i} aria-label={`Move ${x.name} up`} onClick={() => swap(i, -1)}><ArrowUp size={17} /></button><button className="btn-icon" disabled={i === s.length - 1} aria-label={`Move ${x.name} down`} onClick={() => swap(i, 1)}><ArrowDown size={17} /></button><button className="btn-icon" aria-label={`Edit ${x.name}`} onClick={() => setEdit(x)}><Pencil size={17} /></button><button className="btn-icon" aria-label={`Delete ${x.name}`} onClick={() => { setTo(''); setDel(x) }}><Trash2 size={17} /></button></li>)}</ol>
-      {edit && <Editor list="stages" title={edit.id ? 'Edit stage' : 'Add stage'} item={edit} onClose={() => setEdit(null)} defs={[['name', 'Name'], ['color', 'Colour', 'color'], ['kind', 'Meaning', [['open', 'Still open'], ['booked', 'Booking confirmed'], ['won', 'Move finished'], ['lost', 'Lost']]], ['is_initial', 'New leads start here', 'check']]} />}
+      {edit && <Editor list="stages" title={edit.id ? 'Edit stage' : 'Add stage'} item={edit} onClose={() => setEdit(null)} defs={[['name', 'Name'], ['kind', 'Meaning', [['open', 'Still open'], ['booked', 'Booking confirmed'], ['won', 'Move finished'], ['lost', 'Lost']]], ['is_initial', 'New leads start here', 'check']]} />}
       {del && <Modal title={`Delete ${del.name}?`} onClose={() => setDel(null)} footer={<><button className="btn" onClick={() => setDel(null)}>Keep it</button><button className="btn-bad" onClick={() => { router.delete(`/settings/stages/${del.id}`, { ...opt, data: { move_to: to || null } }); setDel(null) }}>Delete stage</button></>}><Field label="Move its leads to"><Select value={to} onChange={e => setTo(e.target.value)}><option value="">There are no leads in it</option>{s.filter(x => x.id !== del.id && x.kind === del.kind).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field></Modal>}
     </Card>
   )
@@ -85,10 +84,10 @@ export default function Settings({ tab: first, details, settings, fields, items,
   return (
     <Page title="Settings">
       <Head title="Settings" />
-      <div className="grid items-start gap-4 lg:grid-cols-[13rem_1fr]">
-        <nav aria-label="Settings" className="flex gap-1 overflow-x-auto lg:flex-col">{TABS.map(([k, l]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => pick(k)} className={cx('min-h-10 rounded-lg px-3 text-left font-medium whitespace-nowrap', k === tab ? 'bg-brand-soft text-brand-text' : 'hover:bg-soft')}>{l}</button>)}{MORE.map(([href, l]) => <Link key={href} href={href} className="flex min-h-10 items-center rounded-lg px-3 font-medium whitespace-nowrap hover:bg-soft">{l}</Link>)}</nav>
+      <div className="max-w-4xl">
+        <div><Tabs sections label="Settings" value={tab} onChange={pick} items={TABS} /></div>
         <div className="min-w-0 space-y-4">
-          {['rates', 'lists'].includes(tab) && Object.values(errors)[0] && <Note tone="bad"><span role="alert">{Object.values(errors)[0]}</span></Note>}
+          {tab === 'lists' && Object.values(errors)[0] && <Note tone="bad"><span role="alert">{Object.values(errors)[0]}</span></Note>}
           {tab === 'company' && <><Company details={details} /><Card title="Branches"><p className="mb-3 text-muted">For companies with more than one office, each with its own address or GSTIN.</p><Link className="btn" href="/branches">Open branches</Link></Card></>}
           {tab === 'tax' && <><Note tone="warn">GST on moving depends on your registration, the customer and whether you issue an LR. Ask your accountant to check each rule, then tick Confirmed. Invoices cannot be issued with an unconfirmed rule.</Note>
             <ListCard list="taxes" title="Tax rules" single="tax rule" items={taxes} blank={{ mode: 'forward', rate: '', effective_from: today() }} label={(t: any) => <><span className="font-medium">{t.name}</span> {t.confirmed ? <Badge tone="good">Confirmed</Badge> : <Badge tone="warn">Not confirmed</Badge>}<span className="block text-sm text-muted">{t.mode === 'forward' ? `${t.rate}% charged on the invoice` : t.mode === 'reverse' ? `${t.rate}% paid by the customer (reverse charge)` : 'No tax'}{t.sac && `, SAC ${t.sac}`}, from {date(t.effective_from)}{t.effective_to && ` to ${date(t.effective_to)}`}</span></>}

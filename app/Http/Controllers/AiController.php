@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AiAgent;
 use App\Models\AiCall;
 use App\Models\AiTurn;
+use App\Models\Bot;
 use App\Models\Connection;
 use App\Services\Ai;
 use App\Services\Handover;
@@ -29,6 +30,7 @@ class AiController extends Controller
             'agent' => $agent->only('active', 'mode', 'hours', 'days', 'opens', 'closes', 'max_replies') + ['facts' => $agent->facts ?? '', 'handover_text' => $agent->handover_text ?? ''],
             'standard' => ['handover' => AiAgent::HANDOVER, 'introduction' => $agent->introduction()],
             'problem' => Ai::problem(), 'whatsapp' => WhatsApp::connected(), 'waiting' => AiTurn::where('status', 'waiting')->whereHas('chat', fn ($q) => $q->where('mode', 'ai'))->count(),
+            'flow' => Bot::where(['active' => true, 'starts' => 'new_chat'])->first(['id', 'name']),
         ]);
     }
 

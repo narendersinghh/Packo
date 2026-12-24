@@ -8,7 +8,7 @@ export default function Claims({ claims, filters, summary }: { claims: Paged<any
   return (
     <Page title="Damage claims" note="Reported by the crew, the customer or the office. Start a new one from the job.">
       <Head title="Damage claims" />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">{[['Not decided yet', String(summary.open)], ['Asked in these', compact(summary.asked)], ['Approved, still to pay', compact(summary.to_pay)]].map(([l, v]) => <div key={l} className="card p-4"><p className="text-sm text-muted">{l}</p><p className="num mt-1 text-2xl font-bold">{v}</p></div>)}</div>
+      <div className="mb-4 grid grid-cols-2 gap-3 max-sm:[&>:last-child]:col-span-2 sm:grid-cols-3">{[['Not decided yet', String(summary.open)], ['Asked in these', compact(summary.asked)], ['Approved, still to pay', compact(summary.to_pay)]].map(([l, v]) => <div key={l} className="card p-4"><p className="text-sm text-muted">{l}</p><p className="num mt-1 text-2xl font-bold">{v}</p></div>)}</div>
       <div className="mb-3 flex flex-wrap gap-2"><SearchBox value={filters.q ?? ''} onSearch={q => set({ q })} placeholder="Customer, job or claim" />
         <Tabs label="Status" value={filters.status ?? ''} onChange={status => set({ status })} items={[['', 'All'], ['open', 'Open'], ...Object.entries(CLAIM).map(([k, [l]]) => [k, l] as [string, string])]} />
         <Select aria-label="Reported by" className="mt-0! w-auto!" value={filters.source ?? ''} onChange={e => set({ source: e.target.value })}><option value="">Reported by anyone</option>{Object.entries(SOURCE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>

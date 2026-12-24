@@ -64,6 +64,9 @@ function Lead({ card, filters }: { card: any; filters: Record<string, any> }) {
       {card.task && <Note tone="warn"><p className="font-semibold">{card.task.title}</p><p className="whitespace-pre-line">{[when(card.task.due_at), card.task.notes].filter(Boolean).join('\n')}</p></Note>}
 
       <Card title={dialed ? 'What happened?' : 'After the call'}>
+        {/* First, because a result below saves at once. */}
+        <Field label="Notes" className="mb-3"><Area rows={2} maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
+        <Field label="Minutes" hint="Leave empty when the phone app reports your calls" className="mb-4"><Input inputMode="decimal" className="w-28!" value={min} onChange={e => setMin(e.target.value.replace(/[^\d.]/g, ''))} /></Field>
         {!step && <div className="grid grid-cols-2 gap-2">
           <button className={`btn-primary ${big}`} disabled={busy} onClick={() => save('interested')}>Interested</button>
           <button className={`btn-primary ${big}`} disabled={busy} onClick={() => setStep('call_back')}>Call back at</button>
@@ -85,8 +88,6 @@ function Lead({ card, filters }: { card: any; filters: Record<string, any> }) {
         </div>}
         {step === 'do_not_call' && <div><p>Nobody will get this customer in the queue or on a list again.</p>
           <div className="mt-3 flex gap-2"><button className="btn flex-1" onClick={() => setStep('')}>Back</button><button className="btn-bad flex-1" disabled={busy} onClick={() => save('do_not_call')}>Do not call again</button></div></div>}
-        <Field label="Notes" className="mt-4"><Area rows={2} maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
-        <Field label="Minutes" hint="Leave empty when the phone app reports your calls" className="mt-3"><Input inputMode="decimal" className="w-28!" value={min} onChange={e => setMin(e.target.value.replace(/[^\d.]/g, ''))} /></Field>
         <p className="mt-3 text-sm text-muted">Interested sets a follow-up for tomorrow at 11 am. After no answer, the lead comes back later.</p>
         <div className="mt-3 flex gap-2 border-t border-line pt-3"><button className="btn flex-1" disabled={busy} onClick={() => post('skip')}>Skip for now</button><button className="btn flex-1" disabled={busy} onClick={() => router.post('/calls/stop')}>Stop calling</button></div>
       </Card>
@@ -113,10 +114,10 @@ export default function Next({ filters, counts, current, lists, today }: { filte
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const hour = Number(inputTime(new Date()).slice(11, 13))
   return (
-    <Page title="Next call" note={`Today: ${today.made} made, ${today.spoke} spoke, ${today.interested} interested`} actions={!current && <>
+    <Page narrow title="Next call" note={`Today: ${today.made} made, ${today.spoke} spoke, ${today.interested} interested`} actions={!current && <>
       <Link className="btn" href="/reports/calls"><BarChart3 size={16} aria-hidden /> Call report</Link>{user.manage && <Link className="btn" href="/calls/lists"><ListChecks size={16} aria-hidden /> Call lists</Link>}<Link className="btn" href="/calls/phones"><Smartphone size={16} aria-hidden /> Phone app</Link></>}>
       <Head title="Next call" />
-      <div className="mx-auto max-w-xl space-y-4">
+      <div className="space-y-4">
         {(hour < 9 || hour >= 21) && total > 0 && <Note tone="warn">It is early or late for a call. Many people do not like calls before 9 am or after 9 pm.</Note>}
         {current ? <Lead key={current.lead.id} card={current} filters={filters} /> : <>
           <button className="btn-primary min-h-14! w-full text-lg!" disabled={busy || !total} onClick={() => start({})}><Phone size={20} aria-hidden /> {total ? 'Start calling' : 'Nothing to call now'}</button>

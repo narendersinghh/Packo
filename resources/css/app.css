@@ -8,14 +8,14 @@
   --c-page: #f8f4ee; --c-surface: #ffffff; --c-soft: #f3ece2; --c-line: #e2d6c7; --c-ink: #2b1810; --c-muted: #6e584b;
   --c-brand: #5a2d17; --c-brand-ink: #ffffff; --c-brand-soft: #f3e2d0; --c-brand-text: #6b3417;
   --c-accent: #ffc21a; --c-accent-ink: #2b1810; --c-accent-soft: #ffedb8;
-  --c-good: #15693a; --c-good-soft: #dcf3e3; --c-bad: #b3261e; --c-bad-soft: #fde7e5; --c-warn: #8f4300; --c-warn-soft: #ffe3c4; --c-info: #1d4f91; --c-info-soft: #e0ebf9;
+  --c-good: #15693a; --c-good-soft: #dcf3e3; --c-bad: #b3261e; --c-bad-soft: #fde7e5; --c-warn: #8f4300; --c-warn-soft: #ffe3c4; --c-info: #6b3417; --c-info-soft: #f3e2d0; --c-strip: #43200f; --c-strip-ink: #f3e2d0;
   color-scheme: light;
 }
 .dark {
   --c-page: #17100c; --c-surface: #221812; --c-soft: #31241b; --c-line: #49382c; --c-ink: #f6ece1; --c-muted: #c3ad9c;
   --c-brand: #ffc21a; --c-brand-ink: #2b1810; --c-brand-soft: #4b3516; --c-brand-text: #ffd263;
   --c-accent: #ffc21a; --c-accent-ink: #2b1810; --c-accent-soft: #4b3516;
-  --c-good: #7ddb9f; --c-good-soft: #143423; --c-bad: #ffa79f; --c-bad-soft: #4d211d; --c-warn: #ffb877; --c-warn-soft: #4a2a0d; --c-info: #a3c7f7; --c-info-soft: #1c2f4b;
+  --c-good: #7ddb9f; --c-good-soft: #143423; --c-bad: #ffa79f; --c-bad-soft: #4d211d; --c-warn: #ffb877; --c-warn-soft: #4a2a0d; --c-info: #ffd263; --c-info-soft: #4b3516; --c-strip: #0f0906; --c-strip-ink: #e2d0bf;
   color-scheme: dark;
 }
 [data-corners='soft'] { --c-r-md: 0.375rem; --c-r-lg: 0.5rem; --c-r-xl: 0.75rem; --c-r-2xl: 1rem; }
@@ -28,6 +28,7 @@
   --color-accent: var(--c-accent); --color-accent-ink: var(--c-accent-ink); --color-accent-soft: var(--c-accent-soft);
   --color-good: var(--c-good); --color-good-soft: var(--c-good-soft); --color-bad: var(--c-bad); --color-bad-soft: var(--c-bad-soft);
   --color-warn: var(--c-warn); --color-warn-soft: var(--c-warn-soft); --color-info: var(--c-info); --color-info-soft: var(--c-info-soft);
+  --color-strip: var(--c-strip); --color-strip-ink: var(--c-strip-ink);
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
   --radius-md: var(--c-r-md, 0.375rem); --radius-lg: var(--c-r-lg, 0.5rem); --radius-xl: var(--c-r-xl, 0.75rem); --radius-2xl: var(--c-r-2xl, 1rem);
 }
@@ -49,7 +50,8 @@
   .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold whitespace-nowrap hover:bg-soft; }
   .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold whitespace-nowrap text-brand-ink hover:brightness-110; }
   .btn-accent { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold whitespace-nowrap text-accent-ink hover:brightness-95; }
-  .btn-bad { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-bad-soft px-4 py-2 text-sm font-semibold whitespace-nowrap text-bad hover:brightness-95; }
+  /* Deleting and cancelling: the usual quiet button with red words, so that brand colours stay the only filled ones. */
+  .btn-bad { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold whitespace-nowrap text-bad hover:bg-soft; }
   .btn-icon { @apply inline-grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-soft hover:text-ink; }
   .link { @apply font-medium text-brand-text underline-offset-2 hover:underline; }
   /* The five lanes of the Packo logo, from chocolate to yellow. */
@@ -61,6 +63,37 @@
   .packo-logo .lane4 { stroke: var(--l4); } .packo-logo .dot4 { fill: var(--l4); stroke: none; }
   .packo-logo .lane5 { stroke: var(--l5); } .packo-logo .dot5 { fill: var(--l5); stroke: none; }
   .packo-logo .name { fill: var(--c-ink); }
+  /* Choices next to each other: tabs, filters and steps look the same everywhere. They wrap and never scroll sideways. */
+  .choices { @apply flex flex-wrap gap-1; }
+  .choice { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1 text-sm font-semibold hover:bg-soft sm:min-h-9; }
+  .choice:is([aria-pressed='true'], [aria-current]:not([aria-current='false']), .done) { @apply border-brand bg-brand text-brand-ink; }
+  /* The parts of one page, and pages that belong together. */
+  .sections { @apply mb-4 flex flex-wrap gap-x-5 border-b border-line; }
+  .section { @apply -mb-px inline-flex min-h-10 items-center border-b-3 border-transparent text-sm font-semibold text-muted hover:text-ink; }
+  .section:is([aria-pressed='true'], [aria-current='page']) { @apply border-accent text-ink; }
+  /* A table that is too wide for its place shows each row as a small card. Table in ui.tsx decides and writes the labels. */
+  .fit[data-stack='true'] {
+    :is(table, tbody) { display: block; }
+    thead { @apply sr-only; }
+    tr { @apply relative grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-2 px-4 py-3; }
+    td { @apply block w-auto! min-w-0! p-0! text-left! wrap-anywhere whitespace-normal!; }
+    td[data-label]::before { content: attr(data-label); @apply block text-sm font-normal text-muted; }
+    td:is([data-part='title'], [data-part='wide']) { @apply col-span-full; }
+    td[data-part='title'] { @apply font-semibold; }
+    td[data-part='title'] .text-muted { @apply font-normal; }
+    td[data-part='pick'] { @apply absolute top-3 right-4 z-1; }
+    td[data-part='pick'] ~ td[data-part='title'] { @apply pr-10; }
+    td:empty { display: none; }
+  }
+  /* A finger needs 40 pixels. Small text buttons keep their look and get a larger place to tap. */
+  @media (width < 40rem), (pointer: coarse) {
+    button.link, td a.link, li a.link, .back { position: relative; }
+    button.link::after, td a.link::after, li a.link::after, .back::after { content: ''; position: absolute; inset: -0.6rem -0.4rem; }
+    summary { min-height: 2.5rem; padding-block: 0.5rem; }
+    /* Over the smaller sizes that a page may ask for on a wide screen. */
+    .btn, .btn-primary, .btn-accent, .btn-bad, .btn-icon, .input { min-height: 2.5rem !important; }
+    .btn-icon { min-width: 2.5rem !important; }
+  }
   .num { font-variant-numeric: tabular-nums; }
   .th { @apply px-3 py-2.5 text-left text-sm font-medium whitespace-nowrap text-muted; }
   .td { @apply px-3 py-2.5 align-middle; }

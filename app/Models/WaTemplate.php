@@ -106,10 +106,18 @@ class WaTemplate extends Record
         return self::HEADERS[strtoupper($this->part('HEADER')['format'] ?? '')] ?? null;
     }
 
+    /** How to greet someone: "Mr Joseph Thomas" is Joseph. Empty when the name is only a phone number, as for a chat without a name. */
+    public static function firstName(?string $name): string
+    {
+        $words = preg_split('/\s+/', trim(preg_replace('/^\s*((mr|mrs|ms|miss|dr|shri|sri|smt|kumari|prof|er|adv|capt|col|m\/s)\b[.\s]*)+/iu', '', (string) $name)));
+
+        return preg_match('/\p{L}/u', $words[0]) ? $words[0] : '';
+    }
+
     public static function field(string $field, ?Lead $lead): string
     {
         return trim((string) match ($field) {
-            'first_name' => preg_split('/\s+/', trim((string) $lead?->name))[0], 'name' => $lead?->name, 'lead_number' => $lead?->number,
+            'first_name' => self::firstName($lead?->name), 'name' => preg_match('/\p{L}/u', (string) $lead?->name) ? $lead->name : '', 'lead_number' => $lead?->number,
             'pickup_city' => $lead?->pickup_city, 'drop_city' => $lead?->drop_city, 'move_date' => $lead?->move_date?->format('j M Y'), 'home_size' => $lead?->home_size,
             'owner' => $lead?->loadMissing('owner')->owner?->name, 'company' => app(Tenant::class)->company()->name, default => '',
         });
@@ -191,8 +199,10 @@ class WaTemplate extends Record
     {
         // In the text each variable carries its slot name, because {{1}} may stand in the heading and in the message.
         $marks = array_map(fn ($s) => '{{'.$s['key'].'}}', array_column($this->slots(), null, 'key'));
+        // What will stand there, once someone chose it: "Customer first name" says more than "Message 1".
+        $says = fn (array $s) => ($f = self::FIELDS[$this->map[$s['key']]['field'] ?? ''] ?? null) ? ucfirst(preg_replace('/^Given when sending: /', '', $f)) : $s['label'];
 
-        return [...$this->only('id', 'name', 'alias', 'language', 'category', 'status', 'reason', 'header_name'), 'text' => $this->text($marks), 'buttons' => $this->buttonLabels(), 'slots' => $this->slots(),
+        return [...$this->only('id', 'name', 'alias', 'language', 'category', 'status', 'reason', 'header_name'), 'text' => $this->text($marks), 'buttons' => $this->buttonLabels(), 'slots' => array_map(fn ($s) => [...$s, 'says' => $says($s)], $this->slots()),
             'map' => (object) ($this->map ?? []), 'problem' => $this->problem(), 'header' => $this->headerFormat()];
     }
 }

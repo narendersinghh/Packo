@@ -17,6 +17,9 @@ class Emails
         if (! $connected && $emails->isEmpty()) {
             return auth()->user()?->isAdmin() ? ['connected' => false, 'emails' => []] : null;
         }
+        if ($connected) {
+            EmailText::starters(); // Sales people cannot open the templates page, and would find an empty list here.
+        }
 
         return [
             'connected' => $connected, 'to' => $lead->email, 'values' => EmailText::lead($lead->loadMissing('owner')), 'variables' => EmailText::LEAD,

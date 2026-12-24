@@ -62,9 +62,11 @@ export default function TripMoney({ record: job, data }: { record: any; data: Da
   const [settle, setSettle] = useState<Balance | null>(null)
   const [cancel, setCancel] = useState<{ url: string; text: string; undo?: boolean } | null>(null)
   const total = data.expenses.filter(e => e.status === 'approved').reduce((a, e) => a + e.amount_paise, 0)
+  // Money given to a vendor on the way is part of what the vendor charges, so profit does not count it here.
+  const toVendors = data.expenses.filter(e => e.status === 'approved' && e.kind === 'vendor').reduce((a, e) => a + e.amount_paise, 0)
   const act = (c: NonNullable<typeof cancel>) => { setCancel(null); c.undo ? router.delete(c.url, { preserveScroll: true }) : router.post(c.url, {}, { preserveScroll: true }) }
   return (
-    <Card title={<>Trip expenses {total > 0 && <span className="num text-sm font-normal text-muted">{money(total)}</span>}</>} flush actions={<div className="flex flex-wrap gap-2">{user.manage && data.people.length > 0 && <button className="btn" onClick={() => setOpen('advance')}>Give advance</button>}<button className="btn" onClick={() => setOpen('expense')}><Plus size={16} aria-hidden /> Add expense</button></div>}>
+    <Card title={<>Trip expenses {total > 0 && <span className="num text-sm font-normal text-muted">{money(total)}{toVendors > 0 && `, ${money(toVendors)} of it to vendors`}</span>}</>} flush actions={<div className="flex flex-wrap gap-2">{user.manage && data.people.length > 0 && <button className="btn" onClick={() => setOpen('advance')}>Give advance</button>}<button className="btn" onClick={() => setOpen('expense')}><Plus size={16} aria-hidden /> Add expense</button></div>}>
       {data.expenses.length ? <ul className="divide-y divide-line">{data.expenses.map(e => (
         <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
           <span className="min-w-0"><span className="font-medium">{data.kinds[e.kind] ?? e.kind}</span>{e.vendor && `, ${e.vendor.name}`} {e.status !== 'approved' && <Badge tone={EXPENSE_TONE[e.status]}>{EXPENSE_WORD[e.status]}</Badge>}<span className="block text-sm text-muted">{[date(e.spent_on), MODES[e.mode], e.worker ? `paid by ${e.worker.name}` : 'paid by the office', e.notes, e.decision_note && `refused: ${e.decision_note}`].filter(Boolean).join(', ')}</span></span>

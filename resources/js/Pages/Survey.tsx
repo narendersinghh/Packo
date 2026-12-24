@@ -2,7 +2,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { Minus, Phone, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { inputTime, telLink, useShared } from '../lib'
-import { Area, Card, Confirm, Empty, Field, Input, Money, Page, Select } from '../ui'
+import { useUnsaved } from '../parts/unsaved'
+import { Area, Card, Confirm, Empty, Field, Input, Money, Note, Page, Select } from '../ui'
 
 interface Item { room: string; name: string; qty: number; cft: number; fragile: boolean; dismantle: boolean; declared_value_paise: number; remarks: string | null }
 
@@ -21,9 +22,11 @@ export default function Survey({ survey, library }: { survey: any; library: { id
     const at = items.findIndex(i => i.name === name && i.room === r)
     at >= 0 ? change(at, { qty: items[at].qty + 1 }) : setItems([...items, { room: r, name, qty: 1, cft, fragile: false, dismantle: false, declared_value_paise: 0, remarks: null }])
   }
+  useUnsaved(f.isDirty && !del, 'Leave without saving this survey?')
+  const empty = items.filter(i => !(+i.cft > 0)).length
   const cft = items.reduce((a, i) => a + i.qty * (+i.cft || 0), 0)
   const shown = library.filter(l => (find ? l.name.toLowerCase().includes(find.toLowerCase()) : l.room === room))
-  const save = (status?: string) => { f.transform(d => ({ ...d, status: status ?? d.status, scheduled_at: d.scheduled_at || null, surveyor_id: d.surveyor_id || null })); f.put(`/surveys/${survey.id}`, { preserveScroll: true, preserveState: true, onSuccess: () => { if (status) f.setData('status', status) } }) }
+  const save = (status?: string) => { f.transform(d => ({ ...d, status: status ?? d.status, scheduled_at: d.scheduled_at || null, surveyor_id: d.surveyor_id || null })); f.put(`/surveys/${survey.id}`, { preserveScroll: true, preserveState: true, onSuccess: () => { const saved = { ...f.data, status: status ?? f.data.status }; f.setDefaults(saved); f.setData(saved) } }) }
   return (
     <Page back={survey.lead.open ? { href: `/leads/${survey.lead.id}?tab=quotes`, label: survey.lead.name } : { href: '/calendar', label: 'Calendar' }} title="Survey" note={`${items.reduce((a, i) => a + i.qty, 0)} items, ${+cft.toFixed(2)} CFT. ${survey.lead.name}${survey.lead.from ? `, ${survey.lead.from}` : ''}`} actions={<>
       <button className="btn-icon" aria-label="Delete survey" onClick={() => setDel(true)}><Trash2 size={18} /></button>
@@ -40,13 +43,14 @@ export default function Survey({ survey, library }: { survey: any; library: { id
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
         <Card title="Add items">
           <Input type="search" aria-label="Find an item" placeholder="Find an item" className="mt-0!" value={find} onChange={e => setFind(e.target.value)} />
-          {!find && <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Room">{rooms.map(r => <button key={r} aria-pressed={r === room} className={r === room ? 'btn-primary min-h-9! px-3! py-1!' : 'btn min-h-9! px-3! py-1!'} onClick={() => setRoom(r)}>{r}</button>)}</div>}
+          {!find && <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Room">{rooms.map(r => <button key={r} aria-pressed={r === room} className="choice" onClick={() => setRoom(r)}>{r}</button>)}</div>}
           <ul className="mt-3 max-h-80 divide-y divide-line overflow-y-auto">{shown.map(l => <li key={l.id}><button className="flex w-full items-center justify-between gap-2 py-2 text-left hover:text-brand-text" onClick={() => add(l.name, l.cft, l.room)}><span>{l.name}</span><span className="num flex items-center gap-2 text-sm text-muted">{l.cft} CFT <Plus size={17} aria-hidden /></span></button></li>)}{!shown.length && <li className="py-3 text-muted">Not in the list. Add it below.</li>}</ul>
           <form className="mt-3 flex items-end gap-2 border-t border-line pt-3" onSubmit={e => { e.preventDefault(); if (own.name.trim()) { add(own.name.trim(), +own.cft || 0); setOwn({ name: '', cft: '' }) } }}>
             <Field label="Other item" className="flex-1"><Input maxLength={80} value={own.name} onChange={e => setOwn({ ...own, name: e.target.value })} /></Field><Field label="CFT" className="w-20"><Input inputMode="decimal" value={own.cft} onChange={e => setOwn({ ...own, cft: e.target.value })} /></Field><button className="btn">Add</button>
           </form>
         </Card>
         <Card title="Item list" flush>
+          {empty > 0 && <Note tone="warn" className="mx-4 mb-3">{empty === 1 ? '1 item has' : `${empty} items have`} no CFT, so the volume is too low.</Note>}
           {items.length ? [...new Set(items.map(i => i.room))].map(r => (
             <div key={r}><h3 className="bg-soft px-4 py-1.5 text-sm font-semibold">{r}, {+items.filter(i => i.room === r).reduce((a, i) => a + i.qty * (+i.cft || 0), 0).toFixed(2)} CFT</h3>
               <ul className="divide-y divide-line">{items.map((i, n) => i.room === r && (
@@ -55,8 +59,8 @@ export default function Survey({ survey, library }: { survey: any; library: { id
                   <span className="flex items-center gap-1"><button className="btn-icon" aria-label={`One less ${i.name}`} onClick={() => (i.qty > 1 ? change(n, { qty: i.qty - 1 }) : setItems(items.filter((_, k) => k !== n)))}>{i.qty > 1 ? <Minus size={17} /> : <Trash2 size={17} />}</button><span className="num w-7 text-center font-semibold">{i.qty}</span><button className="btn-icon" aria-label={`One more ${i.name}`} onClick={() => change(n, { qty: i.qty + 1 })}><Plus size={17} /></button></span>
                   <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                     <label className="flex items-center gap-1.5">CFT each <Input inputMode="decimal" aria-label={`CFT of ${i.name}`} className="num mt-0! min-h-8! w-18! py-1!" value={i.cft} onChange={e => change(n, { cft: e.target.value as any })} /></label>
-                    <label className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-brand" checked={i.fragile} onChange={e => change(n, { fragile: e.target.checked })} /> Fragile</label>
-                    <label className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-brand" checked={i.dismantle} onChange={e => change(n, { dismantle: e.target.checked })} /> Needs taking apart</label>
+                    <label className="flex items-center gap-1.5 max-sm:min-h-10"><input type="checkbox" className="size-4 accent-brand" checked={i.fragile} onChange={e => change(n, { fragile: e.target.checked })} /> Fragile</label>
+                    <label className="flex items-center gap-1.5 max-sm:min-h-10"><input type="checkbox" className="size-4 accent-brand" checked={i.dismantle} onChange={e => change(n, { dismantle: e.target.checked })} /> Needs taking apart</label>
                     <label className="flex items-center gap-1.5">Value ₹ <Money aria-label={`Declared value of ${i.name}`} className="mt-0! min-h-8! w-26! py-1!" value={i.declared_value_paise} onChange={v => change(n, { declared_value_paise: v })} /></label>
                   </div>
                 </li>))}</ul></div>)) : <Empty title="No items yet">Tap items on the left. Tap again to add more of the same.</Empty>}

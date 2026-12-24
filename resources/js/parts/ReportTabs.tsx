@@ -8,5 +8,5 @@ export function ReportTabs({ value, period }: { value: 'leads' | 'calls' | 'ads'
   const items: [string, string][] = [['leads', 'Leads'], ['calls', 'Calls'], ['ads', 'Ads'], ['money', 'Money'], ['dues', 'Dues and GST'], ...(user.manage ? [['profit', 'Profit'] as [string, string]] : [])]
   const at: Record<string, string> = { calls: '/reports/calls', ads: '/ad-report', dues: '/money-reports', profit: '/profit' }
   const open = (t: string) => t !== value && router.get(at[t] ?? '/reports', { ...(at[t] ? {} : { tab: t }), ...(period && !['dues', 'profit'].includes(t) ? { period } : {}) })
-  return <div className="mb-4"><Tabs label="Report" value={value} onChange={open} items={items} /></div>
+  return <div className="lg:hidden"><Tabs sections label="Report" value={value} onChange={open} items={items} /></div>
 }

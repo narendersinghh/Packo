@@ -142,8 +142,8 @@ class FleetController extends Controller
 
     private function workerData(Request $request): array
     {
-        return $request->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(array_keys(Worker::ROLES))], 'phone' => 'nullable|string|max:20', 'licence_number' => 'nullable|string|max:30',
-            'licence_expires_on' => 'nullable|date_format:Y-m-d|after:2000-01-01|before:2100-01-01', 'day_rate_paise' => 'required|integer|min:0|max:10000000', 'notes' => 'nullable|string|max:1000', 'active' => 'boolean']);
+        return $request->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(array_keys(Worker::ROLES))], 'phone' => ['nullable', 'string', 'max:20', self::PHONE], 'licence_number' => 'nullable|string|max:30',
+            'licence_expires_on' => 'nullable|date_format:Y-m-d|after:2000-01-01|before:2100-01-01', 'day_rate_paise' => 'required|integer|min:0|max:10000000', 'notes' => 'nullable|string|max:1000', 'active' => 'boolean'], ['phone.regex' => self::PHONE_WORDS]);
     }
 
     public function storeWorker(Request $request): RedirectResponse

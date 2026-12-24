@@ -20,12 +20,12 @@ function Form({ onClose }: { onClose: () => void }) {
   const set = (k: string, v: any) => f.setData('filters', { ...f.data.filters, [k]: v })
   const flip = (list: number[], id: number) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id])
   const chips = (label: string, key: 'stages' | 'sources', items: { id: number; name: string }[], hint?: string) => (
-    <fieldset className="sm:col-span-2"><legend className="text-sm font-medium">{label}</legend><div className="mt-1.5 flex flex-wrap gap-1.5">{items.map(s => { const on = (f.data.filters[key] ?? []).includes(s.id); return <button key={s.id} type="button" aria-pressed={on} className={on ? 'btn-primary' : 'btn'} onClick={() => set(key, flip(f.data.filters[key] ?? [], s.id))}>{s.name}</button> })}</div>{hint && <p className="mt-1 text-sm text-muted">{hint}</p>}</fieldset>
+    <fieldset className="sm:col-span-2"><legend className="text-sm font-medium">{label}</legend><div className="mt-1.5 flex flex-wrap gap-1.5">{items.map(s => { const on = (f.data.filters[key] ?? []).includes(s.id); return <button key={s.id} type="button" aria-pressed={on} className="choice" onClick={() => set(key, flip(f.data.filters[key] ?? [], s.id))}>{s.name}</button> })}</div>{hint && <p className="mt-1 text-sm text-muted">{hint}</p>}</fieldset>
   )
   const day = (label: string, key: string) => <Field label={label}><Input type="date" value={f.data.filters[key] ?? ''} onChange={e => set(key, e.target.value)} /></Field>
   const errors = f.errors as Record<string, string>
   return (
-    <Modal wide title="New call list" onClose={onClose} footer={<><p role="status" className="mr-auto self-center font-medium">{found ? `${found.total.toLocaleString('en-IN')} leads match` : ''}</p><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing || !found?.total || !f.data.people.length} onClick={() => f.post('/calls/lists')}>Make list</button></>}>
+    <Modal wide title="New call list" onClose={onClose} footer={<><p role="status" className="mr-auto self-center font-medium">{found ? `${found.total.toLocaleString('en-IN')} leads match${found.total && !f.data.people.length ? '. Tick who calls them.' : ''}` : ''}</p><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing || !found?.total || !f.data.people.length} onClick={() => f.post('/calls/lists')}>Make list</button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" error={errors.name}><Input data-focus value={f.data.name} placeholder="Old enquiries from Pune" onChange={e => f.setData('name', e.target.value)} /></Field>
         <Field label="Finish by" error={errors.due_on}><Input type="date" min={today()} value={f.data.due_on} onChange={e => f.setData('due_on', e.target.value)} /></Field>

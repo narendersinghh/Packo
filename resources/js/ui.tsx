@@ -1,15 +1,15 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { clean, cx, type Paged } from './lib'
 
-export function Page({ title, note, actions, back, children }: { title: ReactNode; note?: ReactNode; actions?: ReactNode; back?: { href: string; label: string }; children: ReactNode }) {
+export function Page({ title, note, actions, back, narrow, children }: { narrow?: boolean; title: ReactNode; note?: ReactNode; actions?: ReactNode; back?: { href: string; label: string }; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6">
-      {back && <Link href={back.href} className="link mb-1 inline-flex items-center gap-1 text-sm"><ChevronLeft size={16} aria-hidden /> {back.label}</Link>}
+    <div className={cx('mx-auto w-full px-4 py-5 sm:px-6', narrow ? 'max-w-3xl' : 'max-w-7xl')}>
+      {back && <Link href={back.href} className="link back mb-1 inline-flex items-center gap-1 text-sm"><ChevronLeft size={16} aria-hidden /> {back.label}</Link>}
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0"><h1 className="text-2xl font-bold break-words">{title}</h1>{note && <div className="mt-0.5 text-muted">{note}</div>}</div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-x-3 gap-y-2">{actions}</div>}
       </div>
       {children}
     </div>
@@ -62,8 +62,8 @@ export function Stars({ value, onChange }: { value: number; onChange?: (n: numbe
   return (
     <span className="inline-flex" role={onChange ? 'group' : 'img'} aria-label={`Rating ${value} of 5`}>
       {[1, 2, 3, 4, 5].map(n => {
-        const icon = <Star size={18} aria-hidden className={n <= value ? 'fill-amber-400 text-amber-500' : 'text-line'} />
-        return onChange ? <button key={n} type="button" aria-label={`${n} stars`} aria-pressed={n === value} className="p-1" onClick={() => onChange(n === value ? 0 : n)}>{icon}</button> : <span key={n}>{icon}</span>
+        const icon = <Star size={18} aria-hidden className={n <= value ? 'fill-accent text-[#d18b45]' : 'text-line'} />
+        return onChange ? <button key={n} type="button" aria-label={`${n} stars`} aria-pressed={n === value} className="p-2.5 sm:p-1" onClick={() => onChange(n === value ? 0 : n)}>{icon}</button> : <span key={n}>{icon}</span>
       })}
     </span>
   )
@@ -92,11 +92,21 @@ export function Confirm({ title, text, action, onClose, onYes, bad = true, busy 
   return <Modal title={title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{bad ? 'Keep it' : 'Not yet'}</button><button className={bad ? 'btn-bad' : 'btn-primary'} disabled={busy} onClick={onYes}>{action}</button></>}>{text}</Modal>
 }
 
-export function Tabs({ items, value, onChange, label }: { items: [string, ReactNode][]; value: string; onChange: (v: string) => void; label: string }) {
+/** A choice that changes what is listed. With `sections` it switches between the parts of a page, and looks like it. */
+export function Tabs({ items, value, onChange, label, sections }: { items: [string, ReactNode][]; value: string; onChange: (v: string) => void; label: string; sections?: boolean }) {
+  return <div role="group" aria-label={label} className={sections ? 'sections' : 'choices'}>{items.map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={sections ? 'section' : 'choice'}>{l}</button>)}</div>
+}
+/** The same look for a choice between pages. */
+export function TabLinks({ items, at, label }: { items: [string, ReactNode][]; at: string; label: string }) {
+  return <nav aria-label={label} className="sections">{items.map(([href, l]) => <Link key={href} href={href} aria-current={at === href ? 'page' : undefined} className="section">{l}</Link>)}</nav>
+}
+/** Steps in a fixed order, such as the stages of a lead. A list to choose from on a phone. */
+export function Steps({ items, at, onPick, label, fill }: { items: [string, string][]; at: string; onPick: (v: string) => void; label: string; fill?: boolean }) {
+  const now = items.findIndex(([k]) => k === at)
   return (
-    <div role="group" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-soft p-1 [scrollbar-width:none]">
-      {items.map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)}
-        className={cx('min-h-8 rounded-md px-3 py-1 text-sm font-semibold whitespace-nowrap', k === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>)}
+    <div className="mb-4">
+      <label className="label sm:hidden">{label}<Select value={at} onChange={e => onPick(e.target.value)}>{items.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></label>
+      <div role="group" aria-label={label} className="choices max-sm:hidden">{items.map(([k, l], i) => <button key={k} type="button" aria-pressed={k === at} onClick={() => k !== at && onPick(k)} className={cx('choice flex-auto', fill && i < now && 'done')}>{l}</button>)}</div>
     </div>
   )
 }
@@ -105,6 +115,7 @@ export function Tabs({ items, value, onChange, label }: { items: [string, ReactN
 export const go = (filters: Record<string, any>, url = window.location.pathname) => router.get(url, clean(filters), { preserveState: true, preserveScroll: true, replace: true })
 
 export function Pager<T>({ of, filters }: { of: Paged<T>; filters: Record<string, any> }) {
+  if (!of.total) return null
   if (of.pages < 2) return <p className="px-4 py-3 text-sm text-muted">{of.total} in total</p>
   return (
     <nav aria-label="Pages" className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-muted">
@@ -133,9 +144,38 @@ export function SearchBox({ value, onSearch, placeholder }: { value: string; onS
   return <Input type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={e => setText(e.target.value)} className="mt-0! w-full sm:w-64" />
 }
 
-export const Table = ({ head, children }: { head: ReactNode; children: ReactNode }) => (
-  <div className="relative overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-line">{head}</tr></thead><tbody className="divide-y divide-line">{children}</tbody></table></div>
-)
+/** A table that never scrolls sideways. When it does not fit, each row becomes a small card with the column names as labels. */
+export function Table({ head, children }: { head: ReactNode; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current!, table = el.querySelector('table')!
+    const fit = () => {
+      const names = [...table.tHead!.rows[0].cells].map(c => ({ text: c.textContent!.trim(), hidden: !!c.firstElementChild?.matches('.sr-only') }))
+      for (const row of table.tBodies[0].rows) {
+        let at = 0, titled = false
+        for (const c of row.cells) {
+          const n = names[at]
+          const pick = at === 0 && c.childElementCount === 1 && !!c.firstElementChild!.matches('input[type=checkbox]')
+          const part = pick ? 'pick' : !titled ? 'title' : c.colSpan > 1 || !n || n.hidden ? 'wide' : ''
+          if (!pick) titled = true
+          part ? (c.dataset.part = part) : delete c.dataset.part
+          !part && n.text ? (c.dataset.label = n.text) : delete c.dataset.label
+          at += c.colSpan
+        }
+      }
+      // Measured as a table each time: only then it is known whether it fits.
+      el.dataset.stack = 'false'
+      if (el.clientWidth) el.dataset.stack = String(table.offsetWidth > el.clientWidth + 1)
+    }
+    fit()
+    let width = el.clientWidth
+    const size = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit() } })
+    const rows = new MutationObserver(fit)
+    size.observe(el); rows.observe(table, { childList: true, subtree: true, characterData: true })
+    return () => { size.disconnect(); rows.disconnect() }
+  }, [])
+  return <div ref={box} className="fit"><table className="w-full"><thead><tr className="border-b border-line">{head}</tr></thead><tbody className="divide-y divide-line">{children}</tbody></table></div>
+}
 
 export function Bars({ rows, format = String }: { rows: { label: ReactNode; value: number; note?: ReactNode; color?: string }[]; format?: (n: number) => string }) {
   const max = Math.max(1, ...rows.map(r => r.value))

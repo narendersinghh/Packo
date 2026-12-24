@@ -14,8 +14,8 @@ export default function Reports({ tab, period, data: d }: { tab: string; period:
     <Card title={title} flush>{rows.length ? <Table head={<><th className="th">{first}</th><th className="th text-right">Leads</th><th className="th text-right">Booked</th><th className="th text-right">Rate</th><th className="th text-right">Value</th></>}>{rows.map(r => <tr key={r.id ?? 0}><td className="td">{name(r.id)}</td><td className="td num text-right">{r.total}</td><td className="td num text-right">{r.booked}</td><td className="td num text-right font-semibold">{pct(r.booked, r.total)}</td><td className="td num text-right">{compact(r.value)}</td></tr>)}</Table> : <Empty title="No leads in this period" />}</Card>
   )
   return (
-    <Page title="Reports" actions={<>{tab !== 'money' && <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => go({ tab, period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</>}>
-      <Head title="Reports" />
+    <Page title={tab === 'money' ? 'Money report' : 'Lead report'} actions={<>{tab !== 'money' && <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => go({ tab, period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</>}>
+      <Head title={tab === 'money' ? 'Money report' : 'Lead report'} />
       <ReportTabs value={tab as 'leads'} period={period} />
       {tab === 'leads' && <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="New leads" value={d.total} /><Stat label="Of these, booked" value={`${d.booked}${d.total ? ` (${pct(d.booked, d.total)})` : ''}`} /><Stat label="Lost in this period" value={d.lost} /><Stat label="Average days to book" value={d.days_to_book || '0'} /></div>

@@ -128,9 +128,13 @@ class BotController extends Controller
         return redirect('/bots')->with('success', 'Flow deleted.');
     }
 
+    /** Works on half-finished steps too: what is missing is part of the answer. */
     public function check(Request $request): JsonResponse
     {
-        return response()->json(BotFlow::problems($this->steps($request)));
+        $steps = $request->validate(['steps' => 'present|array|max:60', 'steps.*' => 'array', 'steps.*.id' => 'required|string|max:10|distinct', 'steps.*.type' => ['required', Rule::in(BotFlow::TYPES)], 'steps.*.buttons' => 'nullable|array|max:3', 'steps.*.buttons.*' => 'array',
+            ...array_fill_keys(array_map(fn ($k) => "steps.*.{$k}", ['text', 'next', 'test', 'value', 'yes', 'no', 'tag', 'buttons.*.label', 'buttons.*.next']), 'nullable|string'), 'steps.*.minutes' => 'nullable|integer'])['steps'];
+
+        return response()->json(BotFlow::problems($steps));
     }
 
     /** The test chat: the same rules as a real chat, with nothing saved and nothing sent. */
@@ -153,7 +157,7 @@ class BotController extends Controller
                 }
                 $out[] = match ($e['do']) {
                     'say' => ['text' => $e['text'], 'buttons' => $e['buttons']],
-                    'save' => ['note' => 'Saves '.LeadDetails::FIELDS[$e['field']].': '.LeadDetails::show($e['value'])], 'tag' => ['note' => "Adds the tag {$e['tag']}"],
+                    'save' => ['note' => 'Saves '.LeadDetails::line($e['field'], $e['value'])], 'tag' => ['note' => "Adds the tag {$e['tag']}"],
                     'assign' => ['note' => $e['user'] ? 'Gives the lead to '.($names[$e['user']] ?? 'a colleague') : 'Gives the lead to the next person in turn'],
                     'wait' => ['note' => "Waits {$e['minutes']} minutes"], 'end' => ['note' => 'The flow ends here'],
                     'person' => ['note' => match ($e['reason']) { 'stuck' => 'The flow has too many steps or a missing link, so a person takes over', 'not_understood' => 'The answer did not fit three times, so a person takes over', default => 'A person takes over here' }],

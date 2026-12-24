@@ -102,7 +102,11 @@ class WaCampaignController extends Controller
             default => $q->whereHas('message', fn ($m) => $m->whereIn('status', $show === 'queued' ? ['queued', 'sending'] : [$show])),
         };
 
+        // The message as one real person on the list gets it.
+        $first = WaRecipient::where('campaign_id', $campaign->id)->where('status', '!=', 'left_out')->with('lead')->orderBy('id')->first()?->lead;
+
         return Inertia::render('Campaigns/Show', [
+            'sample' => $first ? ['name' => $first->name, 'text' => $campaign->template()->first()->text($campaign->template()->first()->values($first)['values'])] : null,
             'campaign' => $this->row($campaign->load(['template', 'user:id,name']), $counts), 'message' => $campaign->template->toScreen(), 'filters' => (object) ['show' => $show],
             'answered' => $campaign->started_at ? $answered(WaRecipient::where('campaign_id', $campaign->id))->count() : 0,
             'reasons' => $campaign->recipients()->where('status', 'left_out')->toBase()->selectRaw('reason, count(*) as n')->groupBy('reason')->orderByDesc('n')->limit(20)->get(),

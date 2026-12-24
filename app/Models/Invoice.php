@@ -43,11 +43,16 @@ class Invoice extends Record
     /** draft, unpaid, partial, paid or credited; worked out from the balance, never typed in. */
     public function paymentStatus(): string
     {
+        if ($this->status === 'draft' || $this->type === 'credit_note') {
+            return $this->status === 'draft' ? 'draft' : 'issued';
+        }
+        // A credit note also lowers the balance, but it is not money that came in.
+        $credited = $this->balance_paise < $this->total_paise ? (int) $this->loadMissing('creditNotes')->creditNotes->where('status', 'issued')->sum('total_paise') : 0;
+        $received = $this->total_paise - $credited - $this->balance_paise;
+
         return match (true) {
-            $this->status === 'draft' => 'draft',
-            $this->type === 'credit_note' => 'issued',
-            $this->balance_paise <= 0 => 'paid',
-            $this->balance_paise < $this->total_paise => 'partial',
+            $this->balance_paise <= 0 => $received > 0 || ! $credited ? 'paid' : 'credited',
+            $received > 0 => 'partial',
             default => 'unpaid',
         };
     }

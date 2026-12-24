@@ -2,7 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { date, money, plain, today } from '../../lib'
-import { PAY_TONE } from '../../parts/tones'
+import { PAY_LABEL, PAY_TONE } from '../../parts/tones'
 import { Area, Badge, Card, Empty, Field, Input, Modal, Money } from '../../ui'
 
 export const tab: [string, string] = ['delivery', 'Delivery']
@@ -52,7 +52,7 @@ export default function Storage({ record, data }: { record: any; data: { goods: 
           <p className="text-sm text-muted">From {date(g.started_on)}{g.ended_on ? ` to ${date(g.ended_on)}` : g.ends_on ? `, planned until ${date(g.ends_on)}` : ''}. {money(g.monthly_paise)} a month.{g.next_bill_on && g.monthly_paise > 0 && ` A draft invoice is made on ${date(g.next_bill_on)}.`}</p>{g.notes && <p className="mt-1">{g.notes}</p>}</div>
           {g.status === 'active' && <div className="flex gap-2"><button className="btn" onClick={() => setOpen(['edit', g])}>Change</button><button className="btn" onClick={() => setOpen(['release', g])}>Release</button></div>}</div>
         {g.releases.length > 0 && <ul className="mt-2 text-sm">{g.releases.map((r: any) => <li key={r.id}>{date(r.released_on)}: {r.packages} packages taken by {r.released_to}{r.note && `. ${r.note}`}</li>)}</ul>}
-        {g.bills.length > 0 && <ul className="mt-2 divide-y divide-line rounded-lg border border-line">{g.bills.map((b: any) => <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"><span>{date(b.period_from)} to {date(b.period_to)}</span><span className="flex items-center gap-2"><span className="num">{money(b.amount_paise)}</span>{b.invoice_id ? <><Badge tone={PAY_TONE[b.pay_status]}>{plain(b.pay_status)}</Badge><Link className="link" href={`/invoices/${b.invoice_id}`}>{b.number ?? 'Open draft'}</Link></> : <><span className="text-muted">Draft deleted</span><button className="btn" onClick={() => router.post(`/storage-bills/${b.id}/again`)}>Make again</button></>}</span></li>)}</ul>}
+        {g.bills.length > 0 && <ul className="mt-2 divide-y divide-line rounded-lg border border-line">{g.bills.map((b: any) => <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"><span>{date(b.period_from)} to {date(b.period_to)}</span><span className="flex items-center gap-2"><span className="num">{money(b.amount_paise)}</span>{b.invoice_id ? <><Badge tone={PAY_TONE[b.pay_status]}>{PAY_LABEL[b.pay_status]}</Badge><Link className="link" href={`/invoices/${b.invoice_id}`}>{b.number ?? 'Open draft'}</Link></> : <><span className="text-muted">Draft deleted</span><button className="btn" onClick={() => router.post(`/storage-bills/${b.id}/again`)}>Make again</button></>}</span></li>)}</ul>}
       </li>)}</ul> : <Empty title="No goods in storage" />}
       {open?.[0] === 'new' && <GoodsForm job={record} locations={data.locations} onClose={close} />}
       {open?.[0] === 'edit' && <GoodsForm job={record} goods={open[1]} locations={data.locations} onClose={close} />}

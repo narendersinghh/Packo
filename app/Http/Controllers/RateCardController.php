@@ -33,7 +33,8 @@ class RateCardController extends Controller
             'rates' => 'present|array:'.implode(',', array_keys(QuoteCalculator::RATES)), 'rates.*' => 'nullable|numeric|between:0,9999999', 'rates.insurance_percent' => 'nullable|numeric|between:0,100',
             'vehicles' => 'present|array|max:50', 'vehicles.*.name' => 'required|string|max:60', 'vehicles.*.cft' => 'nullable|numeric|between:0,99999',
             'vehicles.*.charge' => 'required|numeric|between:0,9999999', 'vehicles.*.included_km' => 'nullable|numeric|between:0,9999', 'vehicles.*.per_km' => 'nullable|numeric|between:0,99999',
-        ], ['vehicles.*.name.required' => 'Every vehicle needs a name.', 'vehicles.*.charge.required' => 'Every vehicle needs a charge.']);
+        ], ['vehicles.*.name.required' => 'Every vehicle needs a name.', 'vehicles.*.charge.required' => 'Every vehicle needs a charge.'],
+            collect(QuoteCalculator::RATES)->mapWithKeys(fn ($label, $key) => ["rates.{$key}" => "\"{$label}\""])->all());
         $data['rates'] = array_map('floatval', array_filter($data['rates']));
         $data['vehicles'] = array_map(fn ($v) => ['name' => $v['name'], ...array_map(fn ($k) => (float) ($v[$k] ?? 0), array_combine($keys = ['cft', 'charge', 'included_km', 'per_km'], $keys))], array_values($data['vehicles']));
         DB::transaction(function () use ($id, $data) {

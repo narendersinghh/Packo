@@ -1,7 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react'
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
-import { when } from '../../lib'
+import { cx, when } from '../../lib'
 import { Badge, Card, Check, Field, Input, Modal, Note, Page, Select } from '../../ui'
 
 interface Provider {
@@ -37,13 +37,13 @@ export default function Connections({ providers }: { providers: Provider[] }) {
   return (
     <Page title="Connections" note="Link Packo to the services your company already uses. Keys are stored encrypted.">
       <Head title="Connections" />
-      <div className="space-y-6">{groups.map(g => <section key={g}><h2 className="mb-2 text-lg font-bold">{g}</h2><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-3">{groups.map(g => { const many = providers.filter(p => p.group === g).length; return <section key={g} className={cx(many > 1 && 'md:col-span-2', many > 2 && 'xl:col-span-3')}><h2 className="mb-2 text-lg font-bold">{g}</h2><div className={cx('grid gap-4', many > 1 && 'md:grid-cols-2', many > 2 && 'xl:grid-cols-3')}>
         {providers.filter(p => p.group === g).map(p => <Card key={p.key} title={p.label} actions={<Badge tone={p.active ? (p.last_error || p.failed ? 'warn' : 'good') : 'plain'}>{p.active ? (p.last_error || p.failed ? 'Needs attention' : 'Connected') : 'Off'}</Badge>}>
           <p className="text-muted">{p.about}</p>
           {p.active && p.last_error && <p className="mt-2 text-sm text-bad">{p.last_error}</p>}
           {p.active && p.last_event_at && <p className="mt-2 text-sm text-muted">Last received {when(p.last_event_at)}</p>}
           <div className="mt-3 flex flex-wrap gap-2"><button className={p.saved ? 'btn' : 'btn-primary'} onClick={() => setOpen(p.key)}>{p.saved ? 'Change' : 'Connect'}</button>{p.failed > 0 && <button className="btn" onClick={() => router.post(`/connections/${p.key}/retry`, {}, { preserveScroll: true })}>Try {p.failed} failed again</button>}</div>
-        </Card>)}</div></section>)}
+        </Card>)}</div></section> })}
         {!providers.length && <Note>No connections are available yet.</Note>}</div>
       {current && <Setup key={`${current.key}${current.saved}`} p={current} onClose={() => setOpen(null)} />}
     </Page>

@@ -77,7 +77,7 @@ export default function Forms({ forms, starter, choices, script, connected, site
       <CaptureTabs at="/captured/forms" />
       {!connected && <Note tone="warn" className="mb-4">Forms do not open for visitors until Website form is switched on. {user.admin ? <Link className="font-semibold underline" href="/connections">Open Connections</Link> : 'Ask an admin to switch it on in Connections.'}</Note>}
       {forms.length ? <div className="grid gap-4 md:grid-cols-2">{forms.map(f => <Card key={f.id} title={f.name} actions={<Badge tone={f.active ? 'good' : 'plain'}>{f.active ? 'Open' : 'Closed'}</Badge>}>
-        <p className="text-muted">Asks for {f.fields.map(q => q.label.toLowerCase()).join(', ')}.</p>
+        <p className="text-muted">Asks for {f.fields.map(q => q.label.toLowerCase().replace(/\?$/, '')).join(', ')}.</p>
         <div className="mt-3 flex flex-wrap gap-2"><button className="btn-primary" onClick={() => setCode(f)}>Link and code</button><button className="btn" onClick={() => setEdit(f)}><Pencil size={16} aria-hidden /> Edit</button>
           {connected && f.active && <a className="btn" href={f.url} target="_blank" rel="noopener"><ExternalLink size={16} aria-hidden /> See it</a>}<button className="btn-icon" aria-label={`Delete ${f.name}`} onClick={() => setGone(f)}><Trash2 size={18} /></button></div>
       </Card>)}</div> : <Card><Empty title="No forms yet"><p>Start with the usual questions for a move and change them as you like.</p><button className="btn-primary mt-4" onClick={() => setEdit(starter)}>Make a form</button></Empty></Card>}
