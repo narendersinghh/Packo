@@ -7,7 +7,7 @@ Each feature lives in its own files and plugs into the app. This keeps people wh
 | Staff pages | `routes/staff/<feature>.php`, already behind sign-in. Add `can:manage` or `can:admin` where needed |
 | Pages for customers | `routes/open/<feature>.php`. Use long random tokens, stored as hashes, and `throttle:public` |
 | Addresses for machines | `routes/hooks/<feature>.php`. No session, so check a token or signature |
-| Menu entries | `resources/js/nav/<feature>.ts` |
+| Menu entries | `resources/js/nav.ts`, in one of the groups of the strip |
 | A panel on the lead or job page | `app/Slots/Lead/Name.php` or `app/Slots/Job/Name.php` with `public static function data(Lead $lead): ?array`, and `resources/js/slots/lead/Name.tsx` or `slots/job/Name.tsx`. See `resources/js/slots/index.tsx` |
 | An outside service | `app/Connections/Name.php`, which extends `Provider`. It then appears on the Connections page. Incoming calls are saved, answered, and handled in the background |
 | Background work | A class in `app/Jobs` that extends `CompanyJob` |

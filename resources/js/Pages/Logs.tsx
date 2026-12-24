@@ -64,7 +64,7 @@ function ErrorRow({ e, kind }: { e: Problem; kind: string }) {
           <button className={e.solved_at ? 'btn' : 'btn-primary'} onClick={solve}>{e.solved_at ? <><RotateCcw size={16} aria-hidden /> Open again</> : <><Check size={16} aria-hidden /> Mark as solved</>}</button>
         </div>
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">{([['Type', e.type], ['First seen', when(e.first_at)], ['Version', e.version], ['Browser', e.browser], ['Solved', e.solved_at && `${when(e.solved_at)}${e.solver ? ` by ${e.solver.name}` : ''}`]] as const).map(([k, v]) => v && <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}</dl>
-        {[e.details, e.trace].map((t, i) => t && <pre key={i} tabIndex={0} aria-label={i ? 'Steps that led to it' : 'Details'} className="max-h-80 overflow-auto rounded-lg bg-soft p-3 font-mono text-[0.8125rem] leading-relaxed">{t}</pre>)}
+        {[e.details, e.trace].map((t, i) => t && <pre key={i} tabIndex={0} aria-label={i ? 'Steps that led to it' : 'Details'} className="max-h-80 overflow-y-auto wrap-anywhere whitespace-pre-wrap rounded-lg bg-soft p-3 font-mono text-[0.8125rem] leading-relaxed">{t}</pre>)}
       </div>
     </details></li>
   )

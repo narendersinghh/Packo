@@ -88,7 +88,7 @@ class SettingsController extends Controller
         $company = app(Tenant::class)->id();
         $unique = fn (string $table) => Rule::unique($table, 'name')->where('company_id', $company)->ignore($id);
         $data = $request->validate(match ($list) {
-            'stages' => ['name' => 'required|string|max:60', 'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'kind' => ['required', Rule::in(['open', 'booked', 'won', 'lost'])], 'is_initial' => 'boolean'],
+            'stages' => ['name' => 'required|string|max:60', 'kind' => ['required', Rule::in(['open', 'booked', 'won', 'lost'])], 'is_initial' => 'boolean'],
             'sources' => ['name' => ['required', 'string', 'max:60', $unique('sources')]], 'reasons' => ['name' => ['required', 'string', 'max:80', $unique('lost_reasons')]],
             'fields' => ['label' => 'required|string|max:60', 'type' => ['required', Rule::in(CustomField::TYPES)], 'options' => 'nullable|required_if:type,dropdown|array|max:40', 'options.*' => 'string|max:60', 'required' => 'boolean', 'active' => 'boolean'],
             'items' => ['room' => 'required|string|max:40', 'name' => 'required|string|max:80', 'cft' => 'required|numeric|between:0,9999'],

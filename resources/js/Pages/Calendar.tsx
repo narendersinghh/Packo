@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { cx, date, inputTime, time, today, useShared } from '../lib'
 import { Area, Card, Empty, Field, go, Input, Modal, Page, Tabs } from '../ui'
 
-const TONE: Record<string, [string, string]> = { late: ['bg-bad-soft text-bad', 'Late task'], task: ['bg-info-soft text-info', 'Task'], survey: ['bg-warn-soft text-warn', 'Survey'], job: ['bg-good-soft text-good', 'Loading'], event: ['bg-brand-soft text-brand-text', 'Event'], follow_up: ['bg-soft text-ink', 'Follow-up'] }
+const TONE: Record<string, [string, string]> = { late: ['bg-bad-soft text-bad', 'Late task'], task: ['bg-info-soft text-info', 'Task'], survey: ['bg-warn-soft text-warn', 'Survey'], job: ['bg-good-soft text-good', 'Loading'], event: ['bg-accent-soft text-ink', 'Event'], follow_up: ['bg-soft text-ink', 'Follow-up'] }
 
 function EventForm({ event, day, onClose }: { event?: any; day?: string; onClose: () => void }) {
   const f = useForm({ title: event?.title ?? '', starts_at: inputTime(event?.starts_at) || `${day}T11:00`, ends_at: inputTime(event?.ends_at) || `${day}T12:00`, notes: event?.notes ?? '', lead_id: event?.lead_id ?? null })

@@ -5,7 +5,7 @@ import { cx, date, money, plain, today, useShared } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
 import { PAY_TONE, PAY_WORD } from '../../parts/tones'
 import { jobSlots, Panels } from '../../slots'
-import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Strip, Tabs } from '../../ui'
+import { Area, Badge, Card, Check, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Steps, Tabs } from '../../ui'
 
 const TABS: [string, string][] = [['plan', 'Plan and crew'], ['goods', 'Goods and papers'], ['delivery', 'Delivery'], ['costs', 'Costs']]
 const FLOW = ['booked', 'packing', 'loaded', 'in_transit', 'delivered', 'closed']
@@ -41,8 +41,10 @@ function Packing({ job, surveyItems }: { job: any; surveyItems: { room: string; 
   return (
     <Card title="Packing list" actions={<div className="flex flex-wrap gap-2">{!items.length && surveyItems.length > 0 && <button className="btn" onClick={() => put(surveyItems.map(s => ({ contents: `${s.name} (${s.room})`, qty: s.qty, material: '', condition: '', loaded: false, delivered: false })))}>Copy from survey</button>}{job.packing_items.length > 0 && <a className="btn" href={`/jobs/${job.id}/packing/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a>}<button className="btn" onClick={() => put([...items, { contents: '', qty: 1, material: '', condition: '', loaded: false, delivered: false }])}><Plus size={16} aria-hidden /> Add package</button></div>}>
       {error && <Note tone="bad" className="mb-3">{error}</Note>}
-      {items.length ? <div className="overflow-x-auto"><table className="w-full min-w-170"><thead><tr className="border-b border-line"><th className="th px-1! w-8">No.</th><th className="th px-1!">Contents</th><th className="th px-1! w-18">Qty</th><th className="th px-1! w-36">Packing</th><th className="th px-1! w-40">Condition</th><th className="th px-1!">Loaded</th><th className="th px-1!">Delivered</th><th /></tr></thead>
-        <tbody>{items.map((i, n) => <tr key={n}><td className="num px-1 text-muted">{n + 1}</td>{(['contents', 'qty', 'material', 'condition'] as const).map(k => <td key={k} className="p-1"><Input aria-label={`${plain(k)}, package ${n + 1}`} className="mt-0! px-2!" inputMode={k === 'qty' ? 'numeric' : undefined} value={i[k] ?? ''} onChange={e => change(n, { [k]: e.target.value })} /></td>)}{(['loaded', 'delivered'] as const).map(k => <td key={k} className="p-1 text-center"><input type="checkbox" className="size-5 accent-brand" aria-label={`${plain(k)}, package ${n + 1}`} checked={!!i[k]} onChange={e => change(n, { [k]: e.target.checked })} /></td>)}<td><button className="btn-icon" aria-label={`Remove package ${n + 1}`} onClick={() => put(items.filter((_, k) => k !== n))}><Trash2 size={17} /></button></td></tr>)}</tbody></table></div> : <Empty title="No packages listed yet" />}
+      {items.length ? <ol className="divide-y divide-line">{items.map((i, n) => { const field = (k: 'contents' | 'qty' | 'material' | 'condition', label: string, look: string) => <label className={cx('label', look)}><span className="font-normal text-muted">{label}</span><Input aria-label={`${plain(k)}, package ${n + 1}`} className="px-2!" inputMode={k === 'qty' ? 'numeric' : undefined} value={i[k] ?? ''} onChange={e => change(n, { [k]: e.target.value })} /></label>
+        return <li key={n} className="grid grid-cols-6 items-end gap-x-2 gap-y-1.5 py-3 first:pt-0 md:grid-cols-12">
+          {field('contents', `${n + 1}. Contents`, 'col-span-4 md:col-span-4')}{field('qty', 'Quantity', 'col-span-2 md:col-span-1')}{field('material', 'Packing', 'col-span-3 md:col-span-3')}{field('condition', 'Condition', 'col-span-3 md:col-span-4')}
+          <div className="col-span-full flex items-center gap-x-5">{(['loaded', 'delivered'] as const).map(k => <Check key={k} label={plain(k)} aria-label={`${plain(k)}, package ${n + 1}`} checked={!!i[k]} onChange={e => change(n, { [k]: e.target.checked })} />)}<button className="btn-icon ml-auto" aria-label={`Remove package ${n + 1}`} onClick={() => put(items.filter((_, k) => k !== n))}><Trash2 size={17} /></button></div></li> })}</ol> : <Empty title="No packages listed yet" />}
       {dirty && <div className="mt-3 flex items-center justify-end gap-3"><span className="text-sm text-muted">Not saved yet</span><button className="btn-primary" onClick={save}>Save packing list</button></div>}
     </Card>
   )
@@ -68,7 +70,7 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
     <Page back={{ href: '/jobs', label: 'Jobs' }} title={`Job ${job.number}`} note={<><Link className="link" href={`/leads/${lead.id}`}>{lead.name}</Link>, {lead.phone}</>} actions={<>
       {user.manage && !['closed', 'cancelled'].includes(job.status) && <button className="btn" onClick={() => setOpen('cancel')}>Cancel job</button>}{next && <button className="btn-primary" onClick={() => setStatus(next)}>Mark as {plain(next).toLowerCase()}</button>}</>}>
       <Head title={`Job ${job.number}`} />
-      {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled.</Note> : <Strip as="ol" className="mb-4 gap-1" aria-label="Progress">{FLOW.map((s, i) => <li key={s} className="flex-1"><button aria-current={i === at ? 'step' : undefined} onClick={() => i !== at && setStatus(s)} className={cx('min-h-10 w-full rounded-lg px-3 text-sm font-semibold whitespace-nowrap', i <= at ? 'bg-brand text-brand-ink' : 'border border-line bg-surface hover:bg-soft')}>{plain(s)}</button></li>)}</Strip>}
+      {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled.</Note> : <Steps label="Progress" fill at={job.status} onPick={setStatus} items={FLOW.map(s => [s, plain(s)])} />}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
           <Tabs label="Sections" value={tab} onChange={pick} items={TABS.filter(([k]) => k !== 'costs' || jobSlots.some(x => x.tab?.[0] === k && extras[x.name] != null))} />

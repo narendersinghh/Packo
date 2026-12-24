@@ -21,7 +21,7 @@ export function CallForm({ lead, onClose }: { lead: Pick<Lead, 'id' | 'name' | '
   const [min, setMin] = useState('')
   const save = () => { f.transform(d => ({ ...d, result: d.outcome === 'connected' && d.result ? d.result : null, duration_sec: Math.round((parseFloat(min) || 0) * 60), next_follow_up_at: d.next_follow_up_at || null })); f.post(`/leads/${lead.id}/calls`, { preserveScroll: true, onSuccess: onClose }) }
   const choice = (key: 'outcome' | 'result', items: [string, string][]) => (
-    <div role="group" className="mt-1.5 flex flex-wrap gap-2">{items.map(([v, l]) => <button key={v} type="button" aria-pressed={f.data[key] === v} onClick={() => f.setData(key, v)} className={f.data[key] === v ? 'btn-primary' : 'btn'}>{l}</button>)}</div>
+    <div role="group" className="mt-1.5 flex flex-wrap gap-2">{items.map(([v, l]) => <button key={v} type="button" aria-pressed={f.data[key] === v} onClick={() => f.setData(key, v)} className="choice">{l}</button>)}</div>
   )
   return (
     <Modal title={`Call ${lead.name}`} onClose={onClose} footer={<Actions onClose={onClose} onSave={save} busy={f.processing} label="Save call" />}>

@@ -21,9 +21,9 @@ class CompanySetup
             $company = Company::create($company);
             app(Tenant::class)->set($company);
 
-            foreach ([['New enquiry', '#0284c7', 'open', true], ['Contacted', '#7c3aed', 'open'], ['Survey planned', '#d97706', 'open'], ['Quotation sent', '#ea580c', 'open'],
-                ['Booking confirmed', '#0d9488', 'booked'], ['Shifting done', '#16a34a', 'won'], ['Lost', '#dc2626', 'lost']] as $i => $s) {
-                Stage::create(['name' => $s[0], 'color' => $s[1], 'kind' => $s[2], 'is_initial' => $s[3] ?? false, 'position' => $i]);
+            foreach ([['New enquiry', 'open', true], ['Contacted', 'open'], ['Survey planned', 'open'], ['Quotation sent', 'open'],
+                ['Booking confirmed', 'booked'], ['Shifting done', 'won'], ['Lost', 'lost']] as $i => $s) {
+                Stage::create(['name' => $s[0], 'kind' => $s[1], 'is_initial' => $s[2] ?? false, 'position' => $i]);
             }
             foreach (['WhatsApp', 'Facebook / Instagram', 'Google Ads', 'Website', 'IndiaMART', 'JustDial', 'Referral', 'Phone call', 'Walk-in'] as $name) {
                 Source::create(['name' => $name]);

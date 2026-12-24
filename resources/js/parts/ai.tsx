@@ -1,6 +1,6 @@
 import { Link, router, useForm } from '@inertiajs/react'
-import { cx, plain, useShared, when } from '../lib'
-import { Area, Card, Field, Note, Strip } from '../ui'
+import { plain, useShared, when } from '../lib'
+import { Area, Card, Field, Note, TabLinks } from '../ui'
 
 /** Says why AI cannot be used, with a way to fix it for the admin. */
 export function AiProblem({ text, className }: { text: string | null; className?: string }) {
@@ -14,8 +14,7 @@ export function NeedsWhatsApp({ connected }: { connected: boolean }) {
 }
 
 export function AiPages({ at }: { at: string }) {
-  return <Strip aria-label="AI pages" className="mb-4 max-w-full gap-1 rounded-lg bg-soft p-1 sm:w-fit">{[['/ai', 'WhatsApp agent'], ['/ai/log', 'Agent log'], ['/ai/usage', 'Usage and cost']].map(([href, label]) =>
-    <Link key={href} href={href} aria-current={at === href ? 'page' : undefined} className={cx('flex min-h-10 items-center sm:min-h-8 rounded-md px-3 text-sm font-semibold whitespace-nowrap', at === href ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{label}</Link>)}</Strip>
+  return <TabLinks label="AI pages" at={at} items={[['/ai', 'WhatsApp agent'], ['/ai/log', 'Agent log'], ['/ai/usage', 'Usage and cost']]} />
 }
 
 export const savedText = (saved: Record<string, any> | null) => Object.entries(saved ?? {}).map(([k, v]) => `${plain(k)}: ${v === true ? 'yes' : v === false ? 'no' : v}`).join(', ')

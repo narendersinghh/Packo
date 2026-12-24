@@ -17,7 +17,7 @@ export default function Edit({ campaign, templates, speeds }: { campaign: { id: 
     const on = f.data.filters[key] as (number | string)[]
     return (
       <fieldset><legend className="text-sm font-medium">{label} <span className="font-normal text-muted">{on.length ? `(${on.length} chosen)` : '(any)'}</span></legend>
-        <div className="mt-1.5 flex flex-wrap gap-2">{items.map(([v, l]) => <button key={v} type="button" aria-pressed={on.includes(v)} onClick={() => set({ [key]: on.includes(v) ? on.filter(x => x !== v) : [...on, v] })} className={on.includes(v) ? 'btn-primary' : 'btn'}>{l}</button>)}</div></fieldset>
+        <div className="mt-1.5 flex flex-wrap gap-2">{items.map(([v, l]) => <button key={v} type="button" aria-pressed={on.includes(v)} onClick={() => set({ [key]: on.includes(v) ? on.filter(x => x !== v) : [...on, v] })} className="choice">{l}</button>)}</div></fieldset>
     )
   }
   const day = (key: 'created_from' | 'created_to' | 'move_from' | 'move_to', label: string) => <Field label={label} error={errors[`filters.${key}`]}><Input type="date" value={f.data.filters[key]} onChange={e => set({ [key]: e.target.value })} /></Field>

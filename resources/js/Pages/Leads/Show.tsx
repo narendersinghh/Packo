@@ -1,12 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react'
 import { FileUp, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { compact, cx, date, inputTime, minutes, MODES, money, plain, shade, shortDate, telLink, useShared, waLink, when, type Lead } from '../../lib'
+import { compact, cx, date, inputTime, minutes, MODES, money, plain, shortDate, telLink, useShared, waLink, when, type Lead } from '../../lib'
 import { CallForm, Due, LostReason, PaymentForm, TaskForm, userName } from '../../parts/forms'
 import LeadForm from '../../parts/LeadForm'
 import { PAY_TONE, PAY_WORD, QUOTE_TONE } from '../../parts/tones'
 import { leadSlots, Panels } from '../../slots'
-import { Area, Badge, Card, Check, Confirm, Empty, Input, Note, Page, Select, Stars, Strip, Tabs } from '../../ui'
+import { Area, Badge, Card, Check, Confirm, Empty, Input, Note, Page, Select, Stars, Steps, Tabs } from '../../ui'
 
 const TABS = ['activity', 'details', 'quotes', 'billing', 'tasks', 'files']
 const extraTabs = [...new Map(leadSlots.filter(x => x.tab && !TABS.includes(x.tab[0])).map(x => x.tab!))]
@@ -40,9 +40,7 @@ export default function Show(p: any) {
       actions={<><button className="btn-primary" onClick={() => setOpen('call')}><Phone size={16} aria-hidden /> Call</button><a className="btn" href={waLink(lead.phone)} target="_blank" rel="noopener">WhatsApp</a><button className="btn" onClick={() => setOpen('edit')}><Pencil size={16} aria-hidden /> Edit</button>
         {user.manage && <button className="btn-icon" aria-label="Delete lead" title="Delete lead" onClick={() => setOpen('delete')}><Trash2 size={18} /></button>}</>}>
       <Head title={lead.name} />
-      <Strip as="div" className="mb-4 gap-1 pb-1" role="group" aria-label="Stage">
-        {lookups.stages.map(s => <button key={s.id} aria-pressed={s.id === stage.id} onClick={() => s.id !== stage.id && move(s.id)} className={cx('min-h-10 flex-1 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap', s.id === stage.id ? 'text-white' : 'border-line bg-surface hover:bg-soft')} style={s.id === stage.id ? { background: `color-mix(in srgb, ${s.color} ${shade(s.color)}%, black)`, borderColor: s.color } : undefined}>{s.name}</button>)}
-      </Strip>
+      <Steps label="Stage" at={String(stage.id)} onPick={id => move(+id)} items={lookups.stages.map(s => [String(s.id), s.name])} />
       {stage.kind === 'lost' && lead.lost_reason && <Note tone="bad" className="mb-4">Lost: {lead.lost_reason.name}</Note>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">

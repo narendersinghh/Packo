@@ -5,7 +5,7 @@ import { clean, compact, cx, date, shortDate, useShared, when, type Lead, type P
 import { BranchFilter } from '../../parts/Branch'
 import { CallForm, Due, LostReason, userName } from '../../parts/forms'
 import ImportLeads from '../../parts/ImportLeads'
-import { Badge, Card, Confirm, Dot, Empty, Field, go, Input, Modal, Page, Pager, SearchBox, Select, Stars, Strip, Table, Tabs } from '../../ui'
+import { Badge, Card, Confirm, Dot, Empty, Field, go, Input, Modal, Page, Pager, SearchBox, Select, Stars, Table, Tabs } from '../../ui'
 
 type Row = Pick<Lead, 'id' | 'number' | 'name' | 'phone' | 'stage_id' | 'source_id' | 'owner_id' | 'rating' | 'value_paise' | 'tags' | 'pickup_city' | 'drop_city' | 'home_size' | 'move_date' | 'next_follow_up_at' | 'do_not_call' | 'created_at'>
 interface Props { filters: Record<string, any>; counts: Record<string, { leads: number; value: number }>; leads?: Paged<Row>; board?: Record<string, Row[]>; views: { id: number; name: string; filters: Record<string, any> }[] }
@@ -57,10 +57,10 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
         {narrowed && <><button className="link text-sm" onClick={() => setOpen('save')}>Save this filter</button><button className="link text-sm" onClick={() => go({ view: filters.view })}>Clear</button></>}
       </div>
 
-      {!isBoard && <Strip as="div" className="mb-3 gap-1.5 pb-1 md:flex-wrap md:overflow-visible" role="group" aria-label="Stage">
-        <button aria-pressed={!filters.stage} onClick={() => set({ stage: '' })} className={cx('btn py-1! sm:min-h-9!', !filters.stage && 'border-brand! bg-brand-soft! text-brand-text')}>All <span className="num font-normal">{total}</span></button>
-        {lookups.stages.map(s => <button key={s.id} aria-pressed={+filters.stage === s.id} onClick={() => set({ stage: s.id })} className={cx('btn py-1! sm:min-h-9!', +filters.stage === s.id && 'border-brand! bg-brand-soft! text-brand-text')}><Dot color={s.color} /> {s.name} <span className="num font-normal">{counts[s.id]?.leads ?? 0}</span></button>)}
-      </Strip>}
+      {!isBoard && <div className="choices mb-3" role="group" aria-label="Stage">
+        <button aria-pressed={!filters.stage} onClick={() => set({ stage: '' })} className="choice">All <span className="num font-normal">{total}</span></button>
+        {lookups.stages.map(s => <button key={s.id} aria-pressed={+filters.stage === s.id} onClick={() => set({ stage: s.id })} className="choice"><Dot color={s.color} /> {s.name} <span className="num font-normal">{counts[s.id]?.leads ?? 0}</span></button>)}
+      </div>}
 
       {picked.length > 0 && <div className="sticky top-15 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-brand bg-surface p-2.5">
         <span className="px-1 font-semibold">{picked.length} chosen</span>
@@ -82,10 +82,10 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
           {leads.data.map(l => (
             <tr key={l.id} className="hover:bg-soft/60">
               {user.manage && <td className="td"><input type="checkbox" className="size-4.5 accent-brand" aria-label={`Choose ${l.name}`} checked={picked.includes(l.id)} onChange={e => setPicked(e.target.checked ? [...picked, l.id] : picked.filter(x => x !== l.id))} /></td>}
-              <td className="td min-w-52"><div className="flex items-start gap-1"><button className="btn-icon -ml-2" aria-label={`Call ${l.name}`} title="Call" onClick={() => setCall(l)}><Phone size={18} /></button><div className="min-w-0">{/* Not loaded ahead: the activity log would miss that it was opened. */}<Link href={`/leads/${l.id}`} className="font-semibold hover:underline">{l.name}</Link><span className="num block text-sm text-muted">#{l.number}, <span className="whitespace-nowrap">{l.phone}</span></span>{l.tags?.map(t => <span key={t} className="mr-1"><Badge>{t}</Badge></span>)}</div></div></td>
-              <td className="td min-w-36 text-sm">{route(l) || <span className="text-muted">Not known</span>}<span className="block text-muted">{[l.home_size, shortDate(l.move_date)].filter(Boolean).join(', ')}</span></td>
+              <td className="td min-w-44"><div className="flex items-start gap-1"><button className="btn-icon -ml-2" aria-label={`Call ${l.name}`} title="Call" onClick={() => setCall(l)}><Phone size={18} /></button><div className="min-w-0">{/* Not loaded ahead: the activity log would miss that it was opened. */}<Link href={`/leads/${l.id}`} className="font-semibold hover:underline">{l.name}</Link><span className="num block text-sm text-muted">#{l.number}, <span className="whitespace-nowrap">{l.phone}</span></span>{l.tags?.map(t => <span key={t} className="mr-1"><Badge>{t}</Badge></span>)}</div></div></td>
+              <td className="td min-w-32 text-sm">{route(l) || <span className="text-muted">Not known</span>}<span className="block text-muted">{[l.home_size, shortDate(l.move_date)].filter(Boolean).join(', ')}</span></td>
               <td className="td"><Select aria-label={`Stage of ${l.name}`} className="mt-0! w-40! py-1.5!" value={l.stage_id} onChange={e => move(l.id, +e.target.value)}>{lookups.stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></td>
-              <td className="td text-sm whitespace-nowrap">{l.next_follow_up_at ? <>{when(l.next_follow_up_at)} <Due at={l.next_follow_up_at} /></> : <span className="text-muted">Not set</span>}</td>
+              <td className="td text-sm">{l.next_follow_up_at ? <><span className="whitespace-nowrap">{when(l.next_follow_up_at)}</span> <Due at={l.next_follow_up_at} /></> : <span className="text-muted">Not set</span>}</td>
               <td className="td text-sm whitespace-nowrap">{userName(lookups.users, l.owner_id)}<span className="block text-muted">{date(l.created_at)}</span></td>
               <td className="td num text-right">{l.value_paise ? compact(l.value_paise) : ''}</td>
             </tr>))}
@@ -93,12 +93,12 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
         <Pager of={leads} filters={filters} />
       </Card>}
 
-      {board && <div className="flex gap-3 overflow-x-auto pb-4">
+      {board && <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] items-start gap-3">
         {lookups.stages.map(s => (
-          <section key={s.id} aria-label={s.name} onDragOver={e => { e.preventDefault(); setOver(s.id) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, s.id)} className={cx('flex w-72 shrink-0 flex-col rounded-xl bg-soft p-2', over === s.id && 'outline-2 outline-brand')}>
+          <section key={s.id} aria-label={s.name} onDragOver={e => { e.preventDefault(); setOver(s.id) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, s.id)} className={cx('flex min-w-0 flex-col rounded-xl bg-soft p-2', over === s.id && 'outline-2 outline-brand')}>
             <h2 className="flex items-center gap-2 px-1.5 pt-1 font-semibold"><Dot color={s.color} /> {s.name} <span className="num ml-auto font-normal text-muted">{counts[s.id]?.leads ?? 0}</span></h2>
             <p className="num px-1.5 pb-2 text-sm text-muted">{compact(counts[s.id]?.value ?? 0)}</p>
-            <div className="max-h-[calc(100dvh-19rem)] min-h-24 space-y-2 overflow-y-auto">
+            <div className="max-h-96 min-h-24 space-y-2 overflow-y-auto">
               {board[s.id]?.map(l => (
                 <article key={l.id} draggable onDragStart={e => e.dataTransfer.setData('text/plain', String(l.id))} className="cursor-grab rounded-lg border border-line bg-surface p-3">
                   <Link href={`/leads/${l.id}`} draggable={false} className="font-semibold hover:underline">{l.name}</Link>
