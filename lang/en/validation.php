@@ -5,6 +5,7 @@ return [
     'confirmed' => 'The two entries are not the same.',
     'required' => 'Fill in the :attribute.',
     'after' => 'The :attribute must be later than :date.',
+    'after_or_equal' => 'The :attribute cannot be before :date.',
     'regex' => 'The :attribute does not look right.',
     'digits' => 'The :attribute must have :digits digits.',
     'date' => 'The :attribute is not a date.',
