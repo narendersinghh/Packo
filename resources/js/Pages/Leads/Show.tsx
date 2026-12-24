@@ -40,7 +40,7 @@ export default function Show(p: any) {
       actions={<><button className="btn-primary" onClick={() => setOpen('call')}><Phone size={16} aria-hidden /> Call</button><a className="btn" href={waLink(lead.phone)} target="_blank" rel="noopener">WhatsApp</a><button className="btn" onClick={() => setOpen('edit')}><Pencil size={16} aria-hidden /> Edit</button>
         {user.manage && <button className="btn-icon" aria-label="Delete lead" title="Delete lead" onClick={() => setOpen('delete')}><Trash2 size={18} /></button>}</>}>
       <Head title={lead.name} />
-      <div className="mb-4 flex gap-1 overflow-x-auto pb-1" role="group" aria-label="Stage">
+      <div className="mb-4 flex gap-1 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible" role="group" aria-label="Stage">
         {lookups.stages.map(s => <button key={s.id} aria-pressed={s.id === stage.id} onClick={() => s.id !== stage.id && move(s.id)} className={cx('min-h-10 flex-1 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap', s.id === stage.id ? 'text-white' : 'border-line bg-surface hover:bg-soft')} style={s.id === stage.id ? { background: `color-mix(in srgb, ${s.color} ${shade(s.color)}%, black)`, borderColor: s.color } : undefined}>{s.name}</button>)}
       </div>
       {stage.kind === 'lost' && lead.lost_reason && <Note tone="bad" className="mb-4">Lost: {lead.lost_reason.name}</Note>}

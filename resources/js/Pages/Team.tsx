@@ -12,10 +12,10 @@ function PersonForm({ person, onClose }: { person?: any; onClose: () => void }) 
   const save = () => (person ? f.put(`/team/${person.id}`, o) : f.post('/team', o))
   return (
     <Modal title={person ? person.name : 'Add a person'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing} onClick={save}>{person ? 'Save' : 'Add person'}</button></>}>
-      <div className="space-y-3"><Field label="Name" error={f.errors.name}><Input data-focus value={f.data.name} onChange={e => f.setData('name', e.target.value)} /></Field><Field label="Work email" error={f.errors.email}><Input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /></Field><Field label="Phone" error={f.errors.phone}><Input type="tel" value={f.data.phone} onChange={e => f.setData('phone', e.target.value)} /></Field>
+      <form className="space-y-3" onSubmit={e => { e.preventDefault(); save() }}><Field label="Name" error={f.errors.name}><Input data-focus value={f.data.name} onChange={e => f.setData('name', e.target.value)} /></Field><Field label="Work email" error={f.errors.email}><Input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /></Field><Field label="Phone" error={f.errors.phone}><Input type="tel" value={f.data.phone} onChange={e => f.setData('phone', e.target.value)} /></Field>
         <Field label="Role" error={f.errors.role} hint={ROLES.find(r => r[0] === f.data.role)?.[1]}><Select value={f.data.role} onChange={e => f.setData('role', e.target.value)}>{ROLES.map(([r]) => <option key={r} value={r}>{plain(r)}</option>)}</Select></Field>
         <Check label="Gets new leads in turn" checked={f.data.in_rotation} onChange={e => f.setData('in_rotation', e.target.checked)} />
-        {person && !person.active && <Check label="Account is on" checked={f.data.active} onChange={e => f.setData('active', e.target.checked)} />}</div>
+        {person && !person.active && <Check label="Account is on" checked={f.data.active} onChange={e => f.setData('active', e.target.checked)} />}<button type="submit" hidden /></form>
     </Modal>
   )
 }

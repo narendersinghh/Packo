@@ -40,7 +40,7 @@ class PracticeController
             'email' => ['host' => 'practice.example', 'port' => '587', 'username' => 'office@demo.example', 'password' => $word(), 'from_email' => 'office@demo.example'],
             'claude' => ['key' => 'practice', 'model' => 'claude-opus-5-6', 'limit' => '2000', 'rate' => '90'],
             'meta-leads' => ['page_id' => '3001', 'page_token' => $word(), 'app_secret' => $word(), 'verify_token' => 'practice'],
-            'google-ads' => ['key' => $word()], 'india-mart' => [], 'just-dial' => [], 'google-sheets' => [],
+            'google-ads' => ['key' => $word()], 'india-mart' => [], 'just-dial' => [], 'google-sheets' => [], 'website-form' => [],
         ];
         foreach ($all as $provider => $config) {
             $c = Connection::firstOrNew(['provider' => $provider]);

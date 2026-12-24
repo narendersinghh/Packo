@@ -69,7 +69,7 @@ export const compact = (paise: number) => {
 export const toPaise = (v: string | number) => Math.round((parseFloat(String(v)) || 0) * 100)
 export const toRupees = (paise?: number | null) => (paise ? String(paise / 100) : '')
 export const plain = (s?: string | null) => { const t = (s ?? '').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
-export const minutes = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m` : sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`)
+export const minutes = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m` : sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`)
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 export const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 export const waLink = (phone: string, text = '') => {
