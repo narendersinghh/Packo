@@ -52,6 +52,7 @@ class WhatsAppTest extends TestCase
                 ['id' => '1', 'name' => 'welcome', 'language' => 'en', 'status' => 'APPROVED', 'category' => 'UTILITY', 'parameter_format' => 'NAMED', 'components' => [['type' => 'BODY', 'text' => 'Hello {{first_name}}, your move to {{drop_city}} is noted.']]],
                 ['id' => '2', 'name' => 'quote', 'language' => 'en', 'status' => 'APPROVED', 'category' => 'UTILITY', 'parameter_format' => 'POSITIONAL', 'components' => [['type' => 'BODY', 'text' => 'Quotation {{1}} for {{2}}'], ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => 'Open', 'url' => 'https://packo.test/q/{{1}}']]]]],
                 ['id' => '3', 'name' => 'offer', 'language' => 'en', 'status' => 'REJECTED', 'category' => 'MARKETING', 'rejected_reason' => 'INVALID_FORMAT', 'components' => [['type' => 'BODY', 'text' => 'Sale']]],
+                ['id' => '4', 'name' => 'ready', 'language' => 'en', 'status' => 'APPROVED', 'category' => 'UTILITY', 'parameter_format' => 'POSITIONAL', 'components' => [['type' => 'BODY', 'text' => 'Hello {{1}}, your move from {{2}} to {{3}} costs {{4}}.']]],
             ]]),
         ]);
     }
@@ -170,6 +171,8 @@ class WhatsAppTest extends TestCase
 
         $lead->update(['do_not_call' => true]);
         $this->assertNull(WhatsApp::template($lead, 'welcome'));
+        // Numbered blanks are filled in where the words around them say what belongs there.
+        $this->assertSame(['body_1' => 'first_name', 'body_2' => 'pickup_city', 'body_3' => 'drop_city'], array_map(fn ($m) => $m['field'], WaTemplate::named('ready')->map));
         $this->assertStringContainsString('not to be contacted', WhatsApp::blocked($chat->fresh()));
         $this->assertSame(2, $this->sent);
     }
@@ -204,6 +207,8 @@ class WhatsAppTest extends TestCase
         $this->post('/campaigns/templates/sync')->assertSessionHas('success');
         $lead = $this->lead(['drop_city' => null]);
         $this->assertNull(WhatsApp::template($lead, 'welcome'));
+        // Numbered blanks are filled in where the words around them say what belongs there.
+        $this->assertSame(['body_1' => 'first_name', 'body_2' => 'pickup_city', 'body_3' => 'drop_city'], array_map(fn ($m) => $m['field'], WaTemplate::named('ready')->map));
         $quote = WaTemplate::named('quote');
         $this->post("/campaigns/templates/{$quote->id}", ['alias' => 'Quotation sent', 'map' => ['body_1' => ['field' => 'number'], 'body_2' => ['field' => 'first_name', 'fallback' => 'you'], 'button_0' => ['field' => 'link'], 'other' => ['field' => 'name']]])->assertSessionHasNoErrors();
         $this->assertSame(['body_1', 'body_2', 'button_0'], array_keys($quote->fresh()->map));

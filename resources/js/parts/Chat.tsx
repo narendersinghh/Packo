@@ -187,7 +187,7 @@ export function Conversation({ chat, replies, className }: { chat: Chat; replies
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 flex-1 basis-56 text-sm text-muted">{chat.last_in_at ? 'The customer last wrote more than 24 hours ago.' : 'The customer has not written yet.'} WhatsApp allows only an approved template now.</p><button className="btn-primary" onClick={() => setOpen('template')}><MessageSquareText size={17} aria-hidden /> Send a template</button></div>
         ) : (
           <form onSubmit={e => { e.preventDefault(); send() }}>
-            {file && <p className="mb-2 flex w-fit max-w-full items-center gap-2 rounded-lg bg-soft py-1 pr-1 pl-3 text-sm"><span className="truncate">{file.name}</span><button type="button" className="btn-icon !size-8" aria-label="Remove file" onClick={() => setFile(null)}><X size={16} /></button></p>}
+            {file && <p className="mb-2 flex w-fit max-w-full items-center gap-2 rounded-lg bg-soft py-1 pr-1 pl-3 text-sm"><span className="truncate">{file.name}</span><button type="button" className="btn-icon !size-8" aria-label="Remove file" onClick={() => { setFile(null); setError('') }}><X size={16} /></button></p>}
             <div className="flex items-end gap-2">
               <textarea ref={area} aria-label="Message" placeholder={file ? 'Text with the file' : 'Write a message'} rows={Math.min(6, Math.max(1, text.split('\n').length, Math.ceil(text.length / 60)))} value={text} maxLength={4096} onChange={e => setText(e.target.value)}
                 onPaste={e => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); setFile(f) } }}
