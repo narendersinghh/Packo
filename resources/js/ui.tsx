@@ -87,7 +87,7 @@ export function Stars({ value, onChange }: { value: number; onChange?: (n: numbe
     <span className="inline-flex" role={onChange ? 'group' : 'img'} aria-label={`Rating ${value} of 5`}>
       {[1, 2, 3, 4, 5].map(n => {
         const icon = <Star size={18} aria-hidden className={n <= value ? 'fill-amber-400 text-amber-500' : 'text-line'} />
-        return onChange ? <button key={n} type="button" aria-label={`${n} stars`} aria-pressed={n === value} className="p-1" onClick={() => onChange(n === value ? 0 : n)}>{icon}</button> : <span key={n}>{icon}</span>
+        return onChange ? <button key={n} type="button" aria-label={`${n} stars`} aria-pressed={n === value} className="p-2.5 sm:p-1" onClick={() => onChange(n === value ? 0 : n)}>{icon}</button> : <span key={n}>{icon}</span>
       })}
     </span>
   )

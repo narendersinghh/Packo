@@ -68,7 +68,7 @@
   .strip[data-more='left'] { mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
   .strip[data-more='left right'] { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
   @media (width < 64rem) {
-    .table-strip :is(th, td):first-child { @apply sticky left-0 z-1 max-w-44 bg-surface; }
+    .table-strip :is(th, td):first-child { @apply sticky left-0 z-1 max-w-48 bg-surface; }
     .table-strip[data-more~='left'] :is(th, td):first-child { box-shadow: 1px 0 0 var(--c-line); }
   }
   /* A finger needs 40 pixels. Small text buttons keep their look and get a larger place to tap. */
@@ -76,6 +76,9 @@
     button.link, td a.link, li a.link, .back { position: relative; }
     button.link::after, td a.link::after, li a.link::after, .back::after { content: ''; position: absolute; inset: -0.6rem -0.4rem; }
     summary { min-height: 2.5rem; padding-block: 0.5rem; }
+    /* Over the smaller sizes that a page may ask for on a wide screen. */
+    .btn, .btn-primary, .btn-accent, .btn-bad, .btn-icon, .input { min-height: 2.5rem !important; }
+    .btn-icon { min-width: 2.5rem !important; }
   }
   .num { font-variant-numeric: tabular-nums; }
   .th { @apply px-3 py-2.5 text-left text-sm font-medium whitespace-nowrap text-muted; }
