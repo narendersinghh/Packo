@@ -2,12 +2,13 @@ import { Head, router, useForm } from '@inertiajs/react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { HOME_SIZES, plain, useShared } from '../../lib'
+import { fillText, type Template } from '../../parts/Chat'
 import { Area, Card, Check, Confirm, Field, Input, Money, Note, Page, Select } from '../../ui'
 
 type Step = { do: string; [key: string]: any }
 type Condition = { field: string; op: string; value: any }
 interface Automation { id?: number; name: string; trigger: string; settings: Record<string, any>; conditions: Condition[]; steps: Step[]; stops: string[]; repeats: boolean; active: boolean }
-interface Props { automation: (Omit<Automation, 'settings'> & { id: number; settings: Record<string, any> | null }) | null; triggers: Record<string, string>; timed: string[]; words: Record<string, string>; jobStatuses: string[]; whatsapp: boolean; email: boolean; templates: string[] }
+interface Props { automation: (Omit<Automation, 'settings'> & { id: number; settings: Record<string, any> | null }) | null; triggers: Record<string, string>; timed: string[]; words: Record<string, string>; jobStatuses: string[]; whatsapp: boolean; email: boolean; templates: (Pick<Template, 'text' | 'slots'> & { name: string; ready: boolean })[] }
 
 const STEPS: Record<string, [label: string, start: () => Step]> = {
   task: ['Make a task', () => ({ do: 'task', title: '', type: 'Call', priority: 'high', hours: 1, user: 'owner' })],
@@ -51,8 +52,13 @@ export default function Edit({ automation, triggers, timed, words, jobStatuses, 
         <Field label="Type"><Select value={s.type} onChange={e => step(i, { type: e.target.value })}>{[...new Set([...lookups.taskTypes, s.type])].map(t => <option key={t}>{t}</option>)}</Select></Field>
         <Field label="Priority"><Select value={s.priority} onChange={e => step(i, { priority: e.target.value })}>{['low', 'medium', 'high', 'urgent'].map(p => <option key={p} value={p}>{plain(p)}</option>)}</Select></Field></>
       case 'tell': return <>{text(i, 'title', 'What to say', 'It appears in their tasks at once.')}{person(i, 'Who', [['owner', 'Owner of the lead']])}</>
-      case 'whatsapp': return <>{!whatsapp && <Note tone="warn" className="sm:col-span-2">WhatsApp is not connected yet. Until then this step is left out.</Note>}{text(i, 'template', 'Name of the template', 'Exactly as it is named in Packo. WhatsApp must have approved it.', false, { list: 'templates' })}
-        <Field className="sm:col-span-2" label="What goes in the gaps of the template, one on each line" error={Object.entries(errors).find(([k]) => k.startsWith(`steps.${i}.values`))?.[1]}><Area value={(s.values ?? []).join('\n')} onChange={e => step(i, { values: e.target.value === '' ? [] : e.target.value.split('\n') })} /></Field></>
+      case 'whatsapp': {
+        const t = templates.find(x => x.name === s.template), gaps = t?.slots.filter(x => x.part === 'body') ?? []
+        return <>{!whatsapp && <Note tone="warn" className="sm:col-span-2">WhatsApp is not connected yet. Until then this step is left out.</Note>}
+          <Field label="Template" className="sm:col-span-2" error={errors[`steps.${i}.template`]}><Select value={s.template} onChange={e => step(i, { template: e.target.value })}><option value="" disabled>Choose</option>{s.template && !t && <option value={s.template}>{s.template} (cannot be sent now)</option>}{templates.map(x => <option key={x.name} value={x.name}>{x.name}</option>)}</Select></Field>
+          {t && <p className="rounded-xl bg-accent-soft px-3 py-2 break-words whitespace-pre-line sm:col-span-2">{fillText(t)}</p>}
+          {(!t || gaps.length > 0) && <Field className="sm:col-span-2" label="What goes in the gaps of the template, one on each line" hint={t && `${gaps.length === 1 ? '1 gap' : `${gaps.length} gaps, in this order`}: ${gaps.map(x => x.example ? `${x.says}, for example ${x.example}` : x.says).join('; ')}.${t.ready ? ' Leave this empty to fill them in as set up on the Templates page.' : ''}`} error={Object.entries(errors).find(([k]) => k.startsWith(`steps.${i}.values`))?.[1]}><Area value={(s.values ?? []).join('\n')} onChange={e => step(i, { values: e.target.value === '' ? [] : e.target.value.split('\n') })} /></Field>}</>
+      }
       case 'email': return <>{!email && <Note tone="warn" className="sm:col-span-2">Email is not connected yet. Until then this step is left out.</Note>}{text(i, 'subject', 'Subject')}{text(i, 'body', 'Message', undefined, true)}</>
       case 'assign': return person(i, 'Who', [['next', 'The next person in turn']])
       case 'stage': return <><Field label="Stage" error={errors[`steps.${i}.stage_id`]}><Select value={s.stage_id} onChange={e => step(i, { stage_id: e.target.value })}><option value="" disabled>Choose</option>{lookups.stages.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
@@ -64,7 +70,6 @@ export default function Edit({ automation, triggers, timed, words, jobStatuses, 
   return (
     <Page title={id ? d.name || 'Automation' : 'New automation'} back={{ href: '/automations', label: 'Automations' }} actions={<>{id && <button className="btn" onClick={() => setDeleting(true)}><Trash2 size={16} aria-hidden /> Delete</button>}<button className="btn-primary" disabled={f.processing} onClick={save}>Save</button></>}>
       <Head title={id ? 'Edit automation' : 'New automation'} />
-      <datalist id="templates">{templates.map(t => <option key={t} value={t} />)}</datalist>
       <div className="mx-auto max-w-3xl space-y-4">
         {Object.keys(errors).length > 0 && <Note tone="bad"><span role="alert">{errors.steps ?? 'Something is missing. Look for the red text below.'}</span></Note>}
         <Card><div className="grid gap-3 sm:grid-cols-2"><Field label="Name" className="sm:col-span-2" error={errors.name}><Input value={d.name} onChange={e => f.setData('name', e.target.value)} placeholder="For example: Follow up after a quotation" /></Field></div>

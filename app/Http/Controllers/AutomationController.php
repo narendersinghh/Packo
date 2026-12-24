@@ -46,7 +46,8 @@ class AutomationController extends Controller
         return Inertia::render('Automations/Edit', [
             'automation' => $automation?->exists ? $automation->only('id', 'name', 'trigger', 'settings', 'conditions', 'steps', 'stops', 'repeats', 'active') : null,
             'triggers' => Automations::TRIGGERS, 'timed' => Automations::TIMED, 'words' => AutomationRunner::WORDS, 'jobStatuses' => Move::STATUSES, 'whatsapp' => WhatsApp::connected(), 'email' => Mailer::connected(),
-            'templates' => WaTemplate::where('status', 'APPROVED')->orderBy('name')->get()->reject(fn ($t) => $t->problem())->map(fn ($t) => $t->alias ?? $t->name)->unique()->values(),
+            'templates' => WaTemplate::where('status', 'APPROVED')->orderBy('name')->get()->reject(fn ($t) => $t->problem())->unique(fn ($t) => $t->auditName())->values()
+                ->map(fn ($t) => ['name' => $t->auditName(), 'text' => $t->toScreen()['text'], 'slots' => $t->toScreen()['slots'], 'ready' => ! array_filter($t->slots(), fn ($s) => empty($t->map[$s['key']]['field']))]),
         ]);
     }
 
