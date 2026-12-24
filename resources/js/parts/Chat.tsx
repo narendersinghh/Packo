@@ -140,6 +140,8 @@ export function Conversation({ chat, replies, className }: { chat: Chat; replies
   const messages = useMemo(() => { const now = new Set(chat.messages.map(m => m.id)); return [...older.filter(m => !now.has(m.id)), ...chat.messages] }, [older, chat.messages])
   const last = messages[messages.length - 1]?.id
   useLayoutEffect(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight }, [last])
+  // A suggested reply or a taller text box takes space away; the newest message stays in view.
+  useEffect(() => { const o = new ResizeObserver(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight }); o.observe(box.current!); return () => o.disconnect() }, [])
   // The 24 hours can end while the page is open.
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 30000); return () => clearInterval(t) }, [])
   useEffect(() => {

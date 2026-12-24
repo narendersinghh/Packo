@@ -157,7 +157,7 @@ class BotController extends Controller
                 }
                 $out[] = match ($e['do']) {
                     'say' => ['text' => $e['text'], 'buttons' => $e['buttons']],
-                    'save' => ['note' => 'Saves '.LeadDetails::FIELDS[$e['field']].': '.LeadDetails::show($e['value'])], 'tag' => ['note' => "Adds the tag {$e['tag']}"],
+                    'save' => ['note' => 'Saves '.LeadDetails::line($e['field'], $e['value'])], 'tag' => ['note' => "Adds the tag {$e['tag']}"],
                     'assign' => ['note' => $e['user'] ? 'Gives the lead to '.($names[$e['user']] ?? 'a colleague') : 'Gives the lead to the next person in turn'],
                     'wait' => ['note' => "Waits {$e['minutes']} minutes"], 'end' => ['note' => 'The flow ends here'],
                     'person' => ['note' => match ($e['reason']) { 'stuck' => 'The flow has too many steps or a missing link, so a person takes over', 'not_understood' => 'The answer did not fit three times, so a person takes over', default => 'A person takes over here' }],

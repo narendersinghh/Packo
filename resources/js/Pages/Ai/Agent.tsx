@@ -6,7 +6,7 @@ import { Area, Badge, Card, Check, Field, Input, Note, Page, Select } from '../.
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 interface Agent { active: boolean; mode: string; hours: string; days: number[]; opens: string; closes: string; max_replies: number; facts: string; handover_text: string }
 
-export default function AgentPage({ agent, standard, problem, whatsapp, waiting }: { agent: Agent; standard: { handover: string; introduction: string }; problem: string | null; whatsapp: boolean; waiting: number }) {
+export default function AgentPage({ agent, standard, problem, whatsapp, waiting, flow }: { agent: Agent; standard: { handover: string; introduction: string }; problem: string | null; whatsapp: boolean; waiting: number; flow: { id: number; name: string } | null }) {
   const { user } = useShared()
   const f = useForm({ ...agent, days: agent.days ?? [] })
   const locked = !user.admin
@@ -16,6 +16,7 @@ export default function AgentPage({ agent, standard, problem, whatsapp, waiting 
       <AiPages at="/ai" />
       <NeedsWhatsApp connected={whatsapp} />
       <AiProblem text={problem} className="mb-4" />
+      {agent.active && flow && <Note className="mb-4">The bot flow <Link className="font-semibold underline" href={`/bots/${flow.id}`}>{flow.name}</Link> answers new customers first. The agent answers only in chats where someone presses "Let the AI answer".</Note>}
       {locked && <Note className="mb-4">Only an admin can change these settings.</Note>}
       <form onSubmit={e => { e.preventDefault(); f.post('/ai/agent', { preserveScroll: true }) }}>
         <fieldset disabled={locked} className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
