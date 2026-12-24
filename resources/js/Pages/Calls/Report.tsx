@@ -44,7 +44,7 @@ export default function Report({ period, person, people, hours, trend, outcomes,
   const right = (l: string) => <th className="th text-right">{l}</th>
   const set = (p: Record<string, any>) => go({ period, person: user.manage ? person : undefined, ...p })
   return (
-    <Page title="Reports" actions={<>
+    <Page title="Call report" actions={<>
       {user.manage && <Select aria-label="Person" className="mt-0! w-auto!" value={person ?? ''} onChange={e => set({ person: e.target.value })}><option value="">Everyone</option>{lookups.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
       <Select aria-label="Period" className="mt-0! w-auto!" value={period} onChange={e => set({ period: e.target.value })}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></>}>
       <Head title="Call report" />

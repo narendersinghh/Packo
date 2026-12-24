@@ -9,7 +9,7 @@ export function Page({ title, note, actions, back, narrow, children }: { narrow?
       {back && <Link href={back.href} className="link back mb-1 inline-flex items-center gap-1 text-sm"><ChevronLeft size={16} aria-hidden /> {back.label}</Link>}
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0"><h1 className="text-2xl font-bold break-words">{title}</h1>{note && <div className="mt-0.5 text-muted">{note}</div>}</div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-x-3 gap-y-2">{actions}</div>}
       </div>
       {children}
     </div>
@@ -92,12 +92,13 @@ export function Confirm({ title, text, action, onClose, onYes, bad = true, busy 
   return <Modal title={title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{bad ? 'Keep it' : 'Not yet'}</button><button className={bad ? 'btn-bad' : 'btn-primary'} disabled={busy} onClick={onYes}>{action}</button></>}>{text}</Modal>
 }
 
-export function Tabs({ items, value, onChange, label }: { items: [string, ReactNode][]; value: string; onChange: (v: string) => void; label: string }) {
-  return <div role="group" aria-label={label} className="choices">{items.map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className="choice">{l}</button>)}</div>
+/** A choice that changes what is listed. With `sections` it switches between the parts of a page, and looks like it. */
+export function Tabs({ items, value, onChange, label, sections }: { items: [string, ReactNode][]; value: string; onChange: (v: string) => void; label: string; sections?: boolean }) {
+  return <div role="group" aria-label={label} className={sections ? 'sections' : 'choices'}>{items.map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)} className={sections ? 'section' : 'choice'}>{l}</button>)}</div>
 }
 /** The same look for a choice between pages. */
 export function TabLinks({ items, at, label }: { items: [string, ReactNode][]; at: string; label: string }) {
-  return <nav aria-label={label} className="choices mb-4">{items.map(([href, l]) => <Link key={href} href={href} aria-current={at === href ? 'page' : undefined} className="choice">{l}</Link>)}</nav>
+  return <nav aria-label={label} className="sections">{items.map(([href, l]) => <Link key={href} href={href} aria-current={at === href ? 'page' : undefined} className="section">{l}</Link>)}</nav>
 }
 /** Steps in a fixed order, such as the stages of a lead. A list to choose from on a phone. */
 export function Steps({ items, at, onPick, label, fill }: { items: [string, string][]; at: string; onPick: (v: string) => void; label: string; fill?: boolean }) {

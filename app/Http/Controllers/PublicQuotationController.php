@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Invoice;
 use App\Models\Quotation;
 use App\Services\Billing;
 use App\Services\PayLinks;
+use App\Support\India;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +40,23 @@ class PublicQuotationController extends Controller
 
         [$due, $invoice] = PayLinks::connected() ? PayLinks::due($quotation) : [0, null];
 
-        return view('public.quotation', ['doc' => $quotation->load('lines'), 'company' => $quotation->company, 'token' => $token, 'due' => $due, 'invoice' => $invoice]);
+        return view('public.quotation', ['doc' => $quotation->load('lines'), 'company' => $quotation->company, 'token' => $token, 'due' => $due, 'invoice' => $invoice, 'paid' => $due ? null : $this->paid($quotation)]);
+    }
+
+    /** Tells a customer who comes back after paying that the money arrived. */
+    private function paid(Quotation $quotation): ?string
+    {
+        if ($quotation->status !== 'accepted') {
+            return null;
+        }
+        $invoices = Invoice::where(['quotation_id' => $quotation->id, 'type' => 'invoice', 'status' => 'issued'])->orderBy('id')->get();
+        if ($invoices->isNotEmpty()) {
+            $last = $invoices->filter(fn ($i) => $i->total_paise > $i->creditedPaise())->last();
+
+            return $last && $invoices->every(fn ($i) => $i->balance_paise <= 0) ? "Invoice {$last->number} is fully paid. Thank you." : null;
+        }
+
+        return $quotation->advance_paise > 0 && Billing::unallocated($quotation->lead_id) >= $quotation->advance_paise ? 'We have received your advance of '.India::money($quotation->advance_paise).'. Thank you.' : null;
     }
 
     public function pdf(string $token): Response

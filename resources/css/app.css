@@ -64,9 +64,13 @@
   .packo-logo .lane5 { stroke: var(--l5); } .packo-logo .dot5 { fill: var(--l5); stroke: none; }
   .packo-logo .name { fill: var(--c-ink); }
   /* Choices next to each other: tabs, filters and steps look the same everywhere. They wrap and never scroll sideways. */
-  .choices { @apply flex flex-wrap gap-1.5; }
+  .choices { @apply flex flex-wrap gap-1; }
   .choice { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1 text-sm font-semibold hover:bg-soft sm:min-h-9; }
   .choice:is([aria-pressed='true'], [aria-current]:not([aria-current='false']), .done) { @apply border-brand bg-brand text-brand-ink; }
+  /* The parts of one page, and pages that belong together. */
+  .sections { @apply mb-4 flex flex-wrap gap-x-5 border-b border-line; }
+  .section { @apply -mb-px inline-flex min-h-10 items-center border-b-3 border-transparent text-sm font-semibold text-muted hover:text-ink; }
+  .section:is([aria-pressed='true'], [aria-current='page']) { @apply border-accent text-ink; }
   /* A table that is too wide for its place shows each row as a small card. Table in ui.tsx decides and writes the labels. */
   .fit[data-stack='true'] {
     :is(table, tbody) { display: block; }

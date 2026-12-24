@@ -12,7 +12,7 @@ export default function Profit({ month, months, jobs, undated }: { month: string
   const head = <>{PARTS.map(([k, l]) => <th key={k} className="th text-right">{l}</th>)}<th className="th text-right">Profit</th><th className="th text-right">Margin</th></>
   const now = months.find(m => m.month === month)
   return (
-    <Page title="Reports" note="Without GST, in the month of loading. Only managers see this page." actions={<Input type="month" aria-label="Month" className="mt-0! w-auto!" value={month} onChange={e => e.target.value && go({ month: e.target.value })} />}>
+    <Page title="Profit" note="Without GST, in the month of loading. Only managers see this page." actions={<Input type="month" aria-label="Month" className="mt-0! w-auto!" value={month} onChange={e => e.target.value && go({ month: e.target.value })} />}>
       <Head title="Profit" />
       <ReportTabs value="profit" />
       <div className="space-y-4">

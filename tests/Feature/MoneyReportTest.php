@@ -58,6 +58,11 @@ class MoneyReportTest extends TestCase
         $this->on($this->company('Second Movers', 'admin@second.test'))->get('/money-reports')->assertInertia(fn ($p) => $p->where('data.totals.invoices', 0));
     }
 
+    public function test_a_wrong_rate_is_named_in_plain_words(): void
+    {
+        $this->post('/rate-cards', ['name' => 'Local', 'rates' => ['base_charge' => 99999999999], 'vehicles' => []])->assertSessionHasErrors(['rates.base_charge' => 'The "Base charge for every move" field must be between 0 and 9999999.']);
+    }
+
     public function test_rate_cards_drive_the_calculator_and_say_what_has_no_price(): void
     {
         $in = ['cft' => 100, 'km' => 150, 'stair_floors' => 2, 'cars' => 0, 'bikes' => 1, 'declared_value' => 100000, 'workers' => 3, 'days' => 2, 'vehicle' => 0, 'trips' => 2];

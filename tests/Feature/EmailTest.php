@@ -106,7 +106,9 @@ class EmailTest extends TestCase
         $lead = $this->lead(['email' => 'asha@example.com']);
         $this->post("/leads/{$lead->id}/quotations", $this->document());
         $q = $lead->quotations()->first();
-        $this->get('/email-templates')->assertOk();
+        // Sales people cannot open the templates page, so the lead makes the first templates as well.
+        $this->on($this->sales)->get("/leads/{$lead->id}?tab=email")->assertOk()->assertInertia(fn ($p) => $p->has('extras.Emails.templates', 3));
+        $this->on($this->admin)->get('/email-templates')->assertOk();
         $this->assertSame(3, EmailTemplate::count());
         $mail = ['subject' => 'Your move', 'body' => "Hello {customer},\nsee the file. <b>", 'attach' => ["quotation:{$q->id}"], 'once' => 'b2b6b7a0-6f0e-4c62-9c3b-0f4a5b1c2d3e'];
         $this->on($this->sales)->post("/leads/{$lead->id}/emails", $mail)->assertSessionHas('success');

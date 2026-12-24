@@ -76,8 +76,9 @@ class PayLinks
             }
         }
         $test = Razorpay::test($c);
-        $same = PayLink::where(['lead_id' => $lead->id, 'status' => 'open', 'amount_paise' => $amount, 'test' => $test, 'invoice_id' => $invoice?->id, 'quotation_id' => $quotation?->id])
-            ->where('expires_at', '>', now()->addDay())->latest('id')->first();
+        $same = PayLink::where(['lead_id' => $lead->id, 'status' => 'open', 'amount_paise' => $amount, 'test' => $test, 'invoice_id' => $invoice?->id])
+            // For an invoice it does not matter who made the link: a reminder and the quotation page must not give two that can both be paid.
+            ->when(! $invoice, fn ($q) => $q->where('quotation_id', $quotation?->id))->where('expires_at', '>', now()->addDay())->latest('id')->first();
         if ($same) {
             return $same;
         }

@@ -17,7 +17,7 @@ export default function MoneyReports({ filters: f, data: d }: { filters: { tab: 
   const last = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1
   const sum = (k: string) => d.months.reduce((a: number, m: any) => a + m[k], 0)
   return (
-    <Page title="Reports" actions={<><Tabs label="Show" value={f.tab} onChange={tab => set({ tab })} items={[['ageing', 'Still to collect'], ['revenue', 'Revenue and GST']]} /><BranchFilter value={f.branch} onChange={branch => set({ branch })} />
+    <Page title="Dues and GST" actions={<><Tabs label="Show" value={f.tab} onChange={tab => set({ tab })} items={[['ageing', 'Still to collect'], ['revenue', 'Revenue and GST']]} /><BranchFilter value={f.branch} onChange={branch => set({ branch })} />
       {f.tab === 'revenue' && <Select aria-label="Financial year" className="mt-0! w-auto!" value={f.year} onChange={e => set({ year: e.target.value })}>{[...new Set([f.year, ...Array.from({ length: 6 }, (_, i) => last - i)])].sort((a, b) => b - a).map(y => <option key={y} value={y}>April {y} to March {y + 1}</option>)}</Select>}
       {user.manage && <a className="btn" href={file()}><Download size={16} aria-hidden /> Download CSV</a>}{user.manage && f.tab === 'revenue' && <a className="btn" href={file('&documents=1')}><Download size={16} aria-hidden /> Every document</a>}</>}>
       <Head title="Dues and GST" />
