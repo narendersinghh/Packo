@@ -18,7 +18,8 @@ class AttachmentController extends Controller
     public function store(Request $request, Lead $lead): RedirectResponse
     {
         $this->allow($lead);
-        $request->validate(['files' => 'required|array|max:10', 'files.*' => 'file|max:15360|mimetypes:image/jpeg,image/png,image/webp,application/pdf']);
+        $request->validate(['files' => 'required|array|max:10', 'files.*' => 'file|max:15360|mimetypes:image/jpeg,image/png,image/webp,application/pdf'],
+            ['files.max' => 'Add 10 files at a time at most.', 'files.*.max' => 'A file can be 15 MB at most.', 'files.*.mimetypes' => 'Only photos (JPG, PNG or WebP) and PDF files can be added.', 'files.*' => 'A file did not arrive. Try again.']);
         // All pictures are checked before the first one is saved, so an error never leaves half of them behind.
         $clean = array_map(fn ($file) => str_starts_with($file->getMimeType(), 'image/') ? self::cleanImage($file) : null, $request->file('files'));
         foreach ($request->file('files') as $i => $file) {
