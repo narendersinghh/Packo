@@ -128,9 +128,13 @@ class BotController extends Controller
         return redirect('/bots')->with('success', 'Flow deleted.');
     }
 
+    /** Works on half-finished steps too: what is missing is part of the answer. */
     public function check(Request $request): JsonResponse
     {
-        return response()->json(BotFlow::problems($this->steps($request)));
+        $steps = $request->validate(['steps' => 'present|array|max:60', 'steps.*' => 'array', 'steps.*.id' => 'required|string|max:10|distinct', 'steps.*.type' => ['required', Rule::in(BotFlow::TYPES)], 'steps.*.buttons' => 'nullable|array|max:3', 'steps.*.buttons.*' => 'array',
+            ...array_fill_keys(array_map(fn ($k) => "steps.*.{$k}", ['text', 'next', 'test', 'value', 'yes', 'no', 'tag', 'buttons.*.label', 'buttons.*.next']), 'nullable|string'), 'steps.*.minutes' => 'nullable|integer'])['steps'];
+
+        return response()->json(BotFlow::problems($steps));
     }
 
     /** The test chat: the same rules as a real chat, with nothing saved and nothing sent. */

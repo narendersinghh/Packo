@@ -27,7 +27,7 @@ class PracticeController
         $chat = WaChat::where('phone', WhatsApp::phone($phone))->first();
 
         return view('practice::show', ['ready' => (bool) Connection::for('whats-app'), 'phone' => $phone, 'name' => $chat->name ?? 'Kavita Rao', 'sources' => self::LEADS, 'mails' => Mailbox::all(),
-            'messages' => $chat ? WaMessage::where('chat_id', $chat->id)->latest('id')->limit(30)->get()->reverse() : collect()]);
+            'messages' => $chat ? WaMessage::where('chat_id', $chat->id)->latest('id')->whereNotIn('status', ['queued', 'sending', 'failed'])->limit(30)->get() : collect()]);
     }
 
     /** Fill in pretend keys for every service that has none yet. */
@@ -58,14 +58,21 @@ class PracticeController
     public function whatsapp(Request $request): RedirectResponse
     {
         $data = $request->validate(['name' => 'required|string|max:60', 'phone' => 'required|digits:10', 'text' => 'nullable|string|max:1000', 'photo' => 'nullable|boolean']);
-        $m = $request->boolean('photo') ? ['type' => 'image', 'image' => ['id' => '77'.random_int(1000000, 9999999), 'mime_type' => 'image/png', 'caption' => $data['text'] ?? null]] : ['type' => 'text', 'text' => ['body' => $data['text'] ?: 'Hello']];
+        $m = $request->boolean('photo') ? ['type' => 'image', 'image' => ['id' => '77'.random_int(1000000, 9999999), 'mime_type' => 'image/png', 'caption' => $data['text'] ?? null]] : ['type' => 'text', 'text' => ['body' => ($data['text'] ?? '') ?: 'Hello']];
         // A tap on a button of the bot arrives with the id of that button.
         if (str_contains((string) $request->input('button'), '|')) {
             [$id, $title] = explode('|', (string) $request->input('button'), 2);
             $m = ['type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => $id, 'title' => $title]]];
+            // Buttons of templates come back in another shape.
+            $m = $id === 'template' ? ['type' => 'button', 'button' => ['payload' => $title, 'text' => $title]] : $m;
         }
         Hook::whatsApp(['contacts' => [['wa_id' => '91'.$data['phone'], 'profile' => ['name' => $data['name']]]], 'messages' => [['from' => '91'.$data['phone'], 'id' => 'wamid.IN'.Str::random(24), 'timestamp' => (string) now()->timestamp, ...$m]]]);
-        sleep(2); // Time for the background worker to answer.
+        // Time for the background worker to answer.
+        $last = WaMessage::max('id');
+        for ($i = 0; $i < 12 && ! WaMessage::where('id', '>', $last ?? 0)->where('direction', 'out')->exists(); $i++) {
+            usleep(500000);
+        }
+        sleep(1);
 
         return redirect('/practice?phone='.$data['phone'].'#whatsapp');
     }
