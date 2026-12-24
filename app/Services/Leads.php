@@ -88,6 +88,19 @@ class Leads
         });
     }
 
+    /** A lost customer who shows interest again starts at the first stage. While a lead is closed, nobody is reminded of it. */
+    public static function reopen(Lead $lead, User $by): void
+    {
+        if ($lead->loadMissing('stage')->stage->kind !== 'lost') {
+            return;
+        }
+        self::moveTo($lead, self::stage('initial'));
+        // Somebody who left keeps their closed leads, but cannot look after this one.
+        if (! $lead->owner?->active) {
+            self::assign($lead, $by->id);
+        }
+    }
+
     /** Move forward to booked or won when a document says so, never backwards. */
     public static function reach(Lead $lead, string $kind): void
     {

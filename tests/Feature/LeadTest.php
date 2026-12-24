@@ -80,6 +80,42 @@ class LeadTest extends TestCase
         $this->assertTrue($lead->fresh()->do_not_call);
     }
 
+    public function test_a_call_saved_on_the_lead_page_plans_what_comes_next(): void
+    {
+        $this->travelTo('2026-12-28 12:00:00');
+        $lead = $this->lead();
+        $call = function (array $data) use ($lead) {
+            return $this->post("/leads/{$lead->id}/calls", ['direction' => 'outgoing', 'outcome' => 'connected', ...$data]);
+        };
+        $next = fn () => $lead->fresh()->next_follow_up_at?->format('Y-m-d H:i');
+        $this->on($this->sales);
+        $call(['result' => 'interested'])->assertSessionHas('success', 'Call saved. Next follow-up: 29 Dec, 11:00 am.');
+        $this->assertSame('2026-12-29 11:00', $next());
+        $lead->update(['next_follow_up_at' => '2027-01-03 10:00']);
+        $call(['result' => 'interested'])->assertSessionHas('success', 'Call saved.');
+        $call(['outcome' => 'no_answer']);
+        $this->assertSame('2027-01-03 10:00', $next());
+        $lead->update(['next_follow_up_at' => now()->subDay()]);
+        $call(['outcome' => 'no_answer']);
+        $this->assertSame('2026-12-28 15:00', $next());
+        $call(['result' => 'call_back'])->assertSessionHasErrors(['next_follow_up_at' => 'Choose when to call back.']);
+        $call(['result' => 'not_interested'])->assertSessionHasNoErrors();
+        $this->assertNull($next());
+        Leads::moveTo($lead->fresh(), Stage::where('kind', 'lost')->first(), LostReason::value('id'));
+        $call(['result' => 'interested']);
+        $this->assertSame(['open', '2026-12-29 11:00'], [$lead->fresh()->stage->kind, $next()]);
+    }
+
+    public function test_late_and_today_are_shown_together_and_an_unknown_source_is_named(): void
+    {
+        $this->travelTo('2026-12-28 12:00:00');
+        foreach (['2026-12-27 10:00', '2026-12-28 18:00', '2026-12-29 10:00'] as $n => $at) {
+            $this->lead(['phone' => '900000002'.$n, 'next_follow_up_at' => $at]);
+        }
+        $this->get('/leads?follow=due')->assertInertia(fn ($p) => $p->where('leads.total', 2));
+        $this->postJson('/leads/import', ['rows' => [['name' => 'A', 'phone' => '9000000055', 'source' => 'Newspaper'], ['name' => 'B', 'phone' => '9000000056', 'source' => 'Website']]])->assertJson(['added' => 2, 'sources' => ['Newspaper']]);
+    }
+
     public function test_stage_rules_protect_the_pipeline(): void
     {
         $this->lead();

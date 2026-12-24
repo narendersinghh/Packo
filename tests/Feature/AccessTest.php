@@ -130,6 +130,7 @@ class AccessTest extends TestCase
         Storage::fake('local');
         $lead = $this->lead();
         $this->post("/leads/{$lead->id}/files", ['files' => [UploadedFile::fake()->createWithContent('photo.jpg', '<?php echo 1;')]])->assertSessionHasErrors();
+        $this->post("/leads/{$lead->id}/files", ['files' => [UploadedFile::fake()->createWithContent('notes.txt', 'Hello')]])->assertSessionHasErrors(['files.0' => 'Only photos (JPG, PNG or WebP) and PDF files can be added.']);
         $this->post("/leads/{$lead->id}/files", ['files' => [UploadedFile::fake()->image('room.png', 3000, 1000)]])->assertSessionHasNoErrors();
         $file = $lead->attachments()->first();
         $this->assertSame(2000, getimagesizefromstring(Storage::disk('local')->get($file->path))[0]);

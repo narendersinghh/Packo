@@ -94,7 +94,7 @@ class SettingsController extends Controller
             'items' => ['room' => 'required|string|max:40', 'name' => 'required|string|max:80', 'cft' => 'required|numeric|between:0,9999'],
             'taxes' => ['name' => 'required|string|max:100', 'sac' => 'nullable|digits_between:4,8', 'rate' => 'required|numeric|between:0,40', 'mode' => ['required', Rule::in(['forward', 'reverse', 'exempt'])], 'note' => 'nullable|string|max:300',
                 'effective_from' => 'required|date|'.self::DAY, 'effective_to' => 'nullable|date|after_or_equal:effective_from|'.self::DAY, 'confirmed' => 'boolean'],
-        });
+        }, ['options.required_if' => 'Write at least one choice.']);
         $record = $id ? $class::findOrFail($id) : new $class;
 
         DB::transaction(function () use ($record, $data, $list, $id) {

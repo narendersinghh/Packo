@@ -9,11 +9,13 @@ const TONE: Record<string, [string, string]> = { late: ['bg-bad-soft text-bad', 
 function EventForm({ event, day, onClose }: { event?: any; day?: string; onClose: () => void }) {
   const f = useForm({ title: event?.title ?? '', starts_at: inputTime(event?.starts_at) || `${day}T11:00`, ends_at: inputTime(event?.ends_at) || `${day}T12:00`, notes: event?.notes ?? '', lead_id: event?.lead_id ?? null })
   const o = { preserveScroll: true, onSuccess: onClose }
+  // An event that moves behind its own end takes the end along.
+  const start = (at: string) => f.setData(d => ({ ...d, starts_at: at, ends_at: at && d.ends_at <= at ? new Date(Date.parse(`${at.slice(0, 16)}Z`) + 36e5).toISOString().slice(0, 16) : d.ends_at }))
   return (
     <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose} footer={<>{event && <button className="btn-bad mr-auto" onClick={() => router.delete(`/events/${event.id}`, o)}>Delete</button>}<button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing} onClick={() => (event ? f.put(`/events/${event.id}`, o) : f.post('/events', o))}>Save event</button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Title" className="sm:col-span-2" error={f.errors.title}><Input data-focus value={f.data.title} onChange={e => f.setData('title', e.target.value)} /></Field>
-        <Field label="Starts" error={f.errors.starts_at}><Input type="datetime-local" value={f.data.starts_at} onChange={e => f.setData('starts_at', e.target.value)} /></Field>
+        <Field label="Starts" error={f.errors.starts_at}><Input type="datetime-local" value={f.data.starts_at} onChange={e => start(e.target.value)} /></Field>
         <Field label="Ends" error={f.errors.ends_at}><Input type="datetime-local" value={f.data.ends_at} onChange={e => f.setData('ends_at', e.target.value)} /></Field>
         <Field label="Notes" className="sm:col-span-2" error={f.errors.notes}><Area value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
       </div>

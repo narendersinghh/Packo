@@ -25,7 +25,7 @@ function Form({ onClose }: { onClose: () => void }) {
   const day = (label: string, key: string) => <Field label={label}><Input type="date" value={f.data.filters[key] ?? ''} onChange={e => set(key, e.target.value)} /></Field>
   const errors = f.errors as Record<string, string>
   return (
-    <Modal wide title="New call list" onClose={onClose} footer={<><p role="status" className="mr-auto self-center font-medium">{found ? `${found.total.toLocaleString('en-IN')} leads match` : ''}</p><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing || !found?.total || !f.data.people.length} onClick={() => f.post('/calls/lists')}>Make list</button></>}>
+    <Modal wide title="New call list" onClose={onClose} footer={<><p role="status" className="mr-auto self-center font-medium">{found ? `${found.total.toLocaleString('en-IN')} leads match${found.total && !f.data.people.length ? '. Tick who calls them.' : ''}` : ''}</p><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing || !found?.total || !f.data.people.length} onClick={() => f.post('/calls/lists')}>Make list</button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" error={errors.name}><Input data-focus value={f.data.name} placeholder="Old enquiries from Pune" onChange={e => f.setData('name', e.target.value)} /></Field>
         <Field label="Finish by" error={errors.due_on}><Input type="date" min={today()} value={f.data.due_on} onChange={e => f.setData('due_on', e.target.value)} /></Field>

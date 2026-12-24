@@ -15,9 +15,9 @@ function Editor({ list, title, defs, item, onClose }: { list: string; title: str
   const save = () => { f.transform(d => ({ ...d, ...(typeof d.options === 'string' ? { options: d.options.split(',').map((x: string) => x.trim()).filter(Boolean) } : {}) })); f.post(`/settings/list/${list}`, { ...opt, onSuccess: onClose }) }
   return (
     <Modal title={title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing} onClick={save}>Save</button></>}>
-      <div className="space-y-3">{defs.map(([k, label, type = 'text', hint], n) => type === 'check' ? <div key={k}><Check label={label} checked={!!f.data[k]} onChange={e => f.setData(k, e.target.checked)} />{hint && <p className="text-sm text-muted">{hint}</p>}</div> : (
+      <form className="space-y-3" onSubmit={e => { e.preventDefault(); save() }}>{defs.map(([k, label, type = 'text', hint], n) => type === 'check' ? <div key={k}><Check label={label} checked={!!f.data[k]} onChange={e => f.setData(k, e.target.checked)} />{hint && <p className="text-sm text-muted">{hint}</p>}</div> : (
         <Field key={k} label={label} hint={hint} error={f.errors[k]}>{Array.isArray(type) ? <Select value={f.data[k]} onChange={e => f.setData(k, e.target.value)}>{type.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select> : type === 'area' ? <Area value={f.data[k]} onChange={e => f.setData(k, e.target.value)} />
-          : <Input data-focus={!n || undefined} type={type === 'number' ? 'text' : type} inputMode={type === 'number' ? 'decimal' : undefined} value={Array.isArray(f.data[k]) ? f.data[k].join(', ') : f.data[k]} onChange={e => f.setData(k, e.target.value)} />}</Field>))}</div>
+          : <Input data-focus={!n || undefined} type={type === 'number' ? 'text' : type} inputMode={type === 'number' ? 'decimal' : undefined} value={Array.isArray(f.data[k]) ? f.data[k].join(', ') : f.data[k]} onChange={e => f.setData(k, e.target.value)} />}</Field>))}<button type="submit" hidden /></form>
     </Modal>
   )
 }
