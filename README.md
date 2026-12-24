@@ -22,6 +22,11 @@ WhatsApp, Razorpay, email, the lead sources and AI each need the company's own a
 
 [PLAN.md](PLAN.md) has the reasons behind these choices. [docs/EXTENDING.md](docs/EXTENDING.md) explains how to add a feature.
 
+
+## Try everything on your own computer
+
+Set `PRACTICE=true` in `.env`, start the app and the worker, sign in as admin and open **Practice accounts** in the menu. It connects pretend WhatsApp, Razorpay, email, lead sources and AI, so every feature can be tried without any account. You write as the customer, send enquiries, pay a payment link and read the emails that Packo "sent". Nothing leaves the computer. Practice mode refuses to run anywhere but on a developer's computer, and is not installed on a server.
+
 ## Built with
 
 Laravel 13, MySQL 8, React 19 with Inertia 3, Tailwind 4 and FrankenPHP. Sign-in pages, the customer's quotation page and PDFs are plain server pages, so they open fast on any phone.
