@@ -221,6 +221,21 @@ class WhatsAppTest extends TestCase
         $this->assertSame('Quotation sent', $quote->fresh()->alias);
     }
 
+    public function test_a_person_hears_about_it_when_the_answer_of_the_bot_does_not_arrive(): void
+    {
+        $this->connect();
+        $chat = $this->open();
+        $chat->update(['mode' => 'bot']);
+        $this->answers = [fn () => Http::response(['error' => ['code' => 131026, 'message' => 'x']], 400)];
+        WhatsApp::text($chat, 'Which city are you moving from?', 'bot');
+        $this->assertSame('person', $chat->fresh()->mode);
+        $this->assertStringContainsString('may not have received', \App\Models\Task::sole()->title);
+        // A message that a person wrote shows its error in the chat; that is enough.
+        $this->answers = [fn () => Http::response(['error' => ['code' => 131026, 'message' => 'x']], 400)];
+        WhatsApp::text($chat, 'Hello');
+        $this->assertSame(1, \App\Models\Task::count());
+    }
+
     public function test_people_are_greeted_by_their_own_name(): void
     {
         $names = ['Asha Nair' => 'Asha', 'Mr Joseph Thomas' => 'Joseph', 'Dr. Mrs. Rao' => 'Rao', 'Mrinal Sen' => 'Mrinal', ' ' => '', '+919000033445' => '', 'श्रीमती राव' => 'श्रीमती'];

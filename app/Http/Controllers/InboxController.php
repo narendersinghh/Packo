@@ -100,8 +100,8 @@ class InboxController extends Controller
             'name' => $lead?->name ?? $chat->name ?? ($chat->phone ? '+'.$chat->phone : 'Hidden number'),
             'first_name' => WaTemplate::firstName($lead?->name ?? $chat->name),
             'lead' => $lead ? [...$lead->only('id', 'number', 'name', 'stage_id', 'owner_id'), 'open' => $user->seesAll() || $lead->owner_id === $user->id] : null,
-            'blocked' => WhatsApp::blocked($chat, $lead),
-            'ai_ready' => $chat->mode === 'person' && $lead && self::aiReady(), 'suggested' => $chat->mode === 'ai' ? self::suggested($chat) : null,
+            'blocked' => $blocked = WhatsApp::blocked($chat, $lead),
+            'ai_ready' => $chat->mode === 'person' && $lead && ! $blocked && self::aiReady(), 'suggested' => $chat->mode === 'ai' ? self::suggested($chat) : null,
             ...self::messages($chat),
         ];
     }
