@@ -12,9 +12,13 @@ interface Problem {
 
 const NOUNS: Record<string, string> = { Move: 'job', Lr: 'LR', LibraryItem: 'item list entry', Attachment: 'file', CustomField: 'custom field', TaxRule: 'tax rule', LostReason: 'lost reason', Event: 'calendar entry', Company: 'company settings' }
 const LINKS: Record<string, string> = { Lead: '/leads', Quotation: '/quotations', Move: '/jobs', Invoice: '/invoices', Survey: '/surveys' }
-Object.assign(NOUNS, { ConditionReport: 'condition report', MaterialItem: 'packing material', TripExpense: 'bill of a trip expense' })
+Object.assign(NOUNS, { ConditionReport: 'condition report', MaterialItem: 'packing material', TripExpense: 'bill of a trip expense', WaChat: 'WhatsApp chat', WaCampaign: 'campaign', WaTemplate: 'WhatsApp template', WaReply: 'ready answer', AiAgent: 'settings of the', Bot: 'bot flow', RateCard: 'rate card', RiskCover: 'risk cover', WebForm: 'website form', EmailTemplate: 'email template', ReminderRule: 'payment reminder', CallDevice: 'phone', PackingItem: 'packing item', SavedView: 'saved view', StoredGoods: 'stored goods', CallList: 'call list', MoveLink: 'customer link', VehicleDocument: 'vehicle paper', DeliveryProof: 'proof of delivery' })
 Object.assign(LINKS, { Vendor: '/vendors', MaterialItem: '/materials' })
 const HIDDEN = ['settings', 'custom', 'phone_key', 'logo_path', 'lead_id']
+/** Lists such as the steps of a flow say nothing in one line. */
+const isList = (v: any) => (v != null && typeof v === 'object') || /^[[{]/.test(String(v))
+/** A switch is saved as 1 before and true after. */
+const yesNo = (v: any, other: any) => (typeof v === 'boolean' || typeof other === 'boolean') && v != null ? (v === true || String(v) === '1' ? 'yes' : 'no') : v
 const show = (v: any) => { const t = v == null || v === '' ? 'empty' : String(v); return t.length > 60 ? `${t.slice(0, 60)}...` : t }
 
 function Activity({ entries, filters }: { entries: Paged<any>; filters: Filters }) {
@@ -34,7 +38,7 @@ function Activity({ entries, filters }: { entries: Paged<any>; filters: Filters 
       const changes = Object.entries<any>(a.changes ?? {}).filter(([k]) => !HIDDEN.includes(k)).slice(0, 6)
       const href = a.action !== 'deleted' && LINKS[a.subject_type]
       return <li key={a.id} className="px-4 py-2.5"><p><span className="font-medium">{a.user?.name ?? 'Packo'}</span> {a.action} {a.subject_type && a.subject_type !== 'User' ? NOUNS[a.subject_type] ?? a.subject_type.toLowerCase() : ''} {a.summary && !(/^sign/.test(a.action) && a.subject_id === a.user_id) && (href ? <Link className="link" href={`${href}/${a.subject_id}`}>{a.summary}</Link> : <span className="font-medium">{a.summary}</span>)}</p>
-        {changes.length > 0 && <p className="text-sm break-words">{changes.map(([k, [from, to]]) => `${plain(k.replace(/_(id|paise)$/, ''))}: ${value(k, from)} to ${value(k, to)}`).join('; ')}</p>}
+        {changes.length > 0 && <p className="text-sm break-words">{changes.map(([k, [from, to]]) => { const name = plain(k.replace(/_(id|paise)$/, '')); return isList(from) || isList(to) ? `${name} changed` : `${name}: ${value(k, yesNo(from, to))} to ${value(k, yesNo(to, from))}` }).join('; ')}</p>}
         <p className="text-sm text-muted">{when(a.created_at)}{a.ip && `, ${a.ip}`}</p></li>
     })}</ul> : <Empty title="Nothing matches" />}<Pager of={entries} filters={filters} /></Card>
   </>
