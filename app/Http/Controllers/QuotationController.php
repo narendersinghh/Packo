@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Lead;
 use App\Models\Quotation;
 use App\Models\RateCard;
 use App\Models\TaxRule;
+use App\Models\WaChat;
+use App\Models\WaTemplate;
 use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\Numbers;
 use App\Services\Pdf;
 use App\Services\QuoteCalculator;
+use App\Services\WhatsApp;
 use App\Support\India;
 use App\Support\Seller;
 use App\Support\Tenant;
@@ -150,7 +154,8 @@ class QuotationController extends Controller
             'lead' => $lead->only('id', 'number', 'name', 'phone'), 'taxRules' => self::taxRules(),
             'quotation' => [...$quotation->load('lines')->toArray(), 'label' => $quotation->label(), 'expired' => $quotation->isExpired(), 'has_link' => (bool) $quotation->token_hash],
             'jobId' => $quotation->status === 'accepted' ? $lead->moves()->where('quotation_id', $quotation->id)->value('id') : null,
-            'survey' => null, 'stairFloors' => 0, 'cards' => self::cards(), 'message' => "Hello {$quotation->customer_name}, here is your moving quotation from {$company->name}. You can read it and accept it here: ",
+            'survey' => null, 'stairFloors' => 0, 'cards' => self::cards(), 'whatsapp' => in_array($quotation->status, ['draft', 'sent'], true) ? self::byWhatsApp($quotation, $lead) : null,
+            'message' => "Hello {$quotation->customer_name}, here is your moving quotation from {$company->name}. You can read it and accept it here: ",
         ]);
     }
 
@@ -214,16 +219,73 @@ class QuotationController extends Controller
     public function link(Quotation $quotation): RedirectResponse
     {
         $lead = $this->allow($quotation->lead);
+
+        return back()->with('link', DB::transaction(fn () => $this->newLink($quotation, $lead, 'Customer link made for quotation')));
+    }
+
+    private function newLink(Quotation $quotation, Lead $lead, string $log): string
+    {
         $token = Str::random(48);
-        DB::transaction(function () use ($quotation, $lead, $token) {
-            $quotation = $this->locked($quotation, ['draft', 'sent'], 'This quotation is closed or past its valid date.');
-            abort_if($quotation->isExpired(), 409, 'This quotation is closed or past its valid date.');
-            $quotation->update(['token_hash' => hash('sha256', $token), 'status' => 'sent', 'sent_at' => now()]);
-            $lead->log('quotation', "Customer link made for quotation {$quotation->label()}");
-            Automations::fire('quotation_sent', $lead, ['key' => "quotation:{$quotation->id}"]);
+        $quotation = $this->locked($quotation, ['draft', 'sent'], 'This quotation is closed or past its valid date.');
+        abort_if($quotation->isExpired(), 409, 'This quotation is closed or past its valid date.');
+        $quotation->update(['token_hash' => hash('sha256', $token), 'status' => 'sent', 'sent_at' => now()]);
+        $lead->log('quotation', "{$log} {$quotation->label()}");
+        Automations::fire('quotation_sent', $lead, ['key' => "quotation:{$quotation->id}"]);
+
+        return route('quote.public', $token);
+    }
+
+    /** The WhatsApp template quotation_link gets these values, in this order. */
+    private static function templateValues(Quotation $quotation, string $link): array
+    {
+        return [WaTemplate::firstName($quotation->customer_name) ?: $quotation->customer_name, $quotation->label(), India::money($quotation->total_paise), $link];
+    }
+
+    /** How this quotation can go out from the company's own WhatsApp: as free text, as the template quotation_link, or not at all and why. Null when WhatsApp is not connected. */
+    private static function byWhatsApp(Quotation $quotation, Lead $lead): ?array
+    {
+        if (! WhatsApp::connected()) {
+            return null;
+        }
+        $chat = WhatsApp::chat($lead);
+        $phone = $chat ? $chat->phone : WhatsApp::phone($lead->phone);
+        $mine = $chat && WaChat::visibleTo(auth()->user())->whereKey($chat->id)->exists();
+        $problem = match (true) {
+            ! $chat && ! $phone => 'The phone number of this lead does not work for WhatsApp. Correct it on the lead first.',
+            $chat && ! $mine => 'Another lead with the same phone number already has this WhatsApp chat, and it belongs to someone else in your team. Ask a manager to join the two.',
+            default => WhatsApp::blocked($chat ?? new WaChat(['phone' => $phone]), $lead),
+        };
+        $free = ! $problem && $chat?->open();
+        $template = $problem || $free ? null : WaTemplate::named('quotation_link');
+        $filled = $template && ! $template->problem() ? $template->values($lead, self::templateValues($quotation, '[private link]')) : null;
+
+        return ['to' => $phone ? '+'.$phone : null, 'chat' => $mine ? $chat->id : null, 'problem' => $problem, 'free' => $free, 'template' => $filled && ! $filled['missing'] ? $template->text($filled['values']) : null];
+    }
+
+    /** Send the private link from the company's own WhatsApp, so that the message and the answer stay in the inbox. */
+    public function whatsapp(Request $request, Quotation $quotation): RedirectResponse
+    {
+        $lead = $this->allow($quotation->lead);
+        $body = $request->validate(['body' => 'nullable|string|max:3000'])['body'] ?? null;
+        $way = self::byWhatsApp($quotation, $lead);
+        if (! $way || $way['problem']) {
+            throw ValidationException::withMessages(['body' => $way['problem'] ?? 'WhatsApp is not connected yet. An admin can connect it on the Connections page.']);
+        }
+        $again = (bool) $quotation->token_hash;
+        // When WhatsApp refuses, everything is taken back and the link that the customer has keeps working.
+        DB::transaction(function () use ($quotation, $lead, $body) {
+            $link = $this->newLink($quotation, $lead, 'Sent by WhatsApp: quotation');
+            if ($body === null) {
+                WhatsApp::sendTemplate($lead, WaTemplate::named('quotation_link'), self::templateValues($quotation, $link));
+            } else {
+                $chat = WhatsApp::chat($lead, true);
+                WhatsApp::text($chat, trim($body)."\n\n".$link);
+                InboxController::takeOver($chat);
+            }
+            AuditLog::record('sent a WhatsApp message', $lead);
         });
 
-        return back()->with('link', route('quote.public', $token));
+        return back()->with('success', 'The quotation is on its way by WhatsApp.'.($again ? ' The earlier link has stopped working.' : ''));
     }
 
     public function accept(Request $request, Quotation $quotation): RedirectResponse

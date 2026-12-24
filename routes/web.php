@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('quotations/{quotation}', 'destroy');
             Route::post('quotations/{quotation}/revise', 'revise');
             Route::post('quotations/{quotation}/link', 'link');
+            Route::post('quotations/{quotation}/whatsapp', 'whatsapp');
             Route::post('quotations/{quotation}/accept', 'accept');
             Route::post('quotations/{quotation}/reject', 'reject');
             Route::get('quotations/{quotation}/pdf', 'pdf');

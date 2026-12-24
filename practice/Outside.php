@@ -75,6 +75,7 @@ class Outside
         return [
             $t('9001', 'quotation_ready', 'UTILITY', 'Hello {{1}}, your quotation for the move from {{2}} to {{3}} is ready.', ['Asha', 'Delhi', 'Pune']),
             $t('9002', 'payment_link', 'UTILITY', 'Hello {{1}}, here is your link for {{2}}. Amount: {{3}}. Pay here: {{4}} Thank you.', ['Asha', 'the advance', '₹5,000', 'https://example.com']),
+            $t('9005', 'quotation_link', 'UTILITY', 'Hello {{1}}, your moving quotation {{2}} for {{3}} is ready. Read and accept it here: {{4}} Thank you.', ['Asha', 'QT/1', '₹25,000', 'https://example.com']),
             $t('9003', 'payment_reminder', 'UTILITY', 'Hello {{1}}, invoice {{2}} has {{3}} still to pay, due on {{4}}. Thank you.', ['Asha', 'INV/1', '₹5,000', '5 Jan 2027']),
             $t('9004', 'festival_offer', 'MARKETING', 'Hello {{1}}, get free packing of your kitchen on moves booked this month.', ['Asha'], [['type' => 'FOOTER', 'text' => 'Reply STOP to get no more offers'], ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'I am interested']]]]),
         ];

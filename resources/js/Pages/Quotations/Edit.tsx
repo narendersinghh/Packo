@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
-import { FileText, Link2, Trash2 } from 'lucide-react'
+import { FileText, Link2, MessageSquareText, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { date, plain, telLink, useShared, waLink, when, type Line, type TaxRule, xsrf } from '../../lib'
 import { BranchField, useHomeState } from '../../parts/Branch'
@@ -42,7 +42,31 @@ function Calculator({ start, cards, onUse, onClose }: { start: Record<string, an
   )
 }
 
-function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId, message }: { quotation: any; cards: RateCard[]; lead: any; taxRules: TaxRule[]; survey: any; stairFloors: number; jobId?: number; message?: string }) {
+interface ByWhatsApp { to: string | null; chat: number | null; problem: string | null; free: boolean; template: string | null }
+
+/** Sends the private link from the company's own number. Within 24 hours after the customer wrote it is a normal message; later WhatsApp allows only a template. */
+function SendWhatsApp({ id, by, name, text, again, onClose }: { id: number; by: ByWhatsApp; name: string; text: string; again: boolean; onClose: () => void }) {
+  const f = useForm({ body: text.replace(/:?\s*$/, ':') })
+  const ready = !by.problem && (by.free || !!by.template)
+  const send = () => { f.transform(d => (by.free ? d : { body: null as any })); f.post(`/quotations/${id}/whatsapp`, { preserveScroll: true, preserveState: true, onSuccess: onClose }) }
+  const error = Object.values(f.errors)[0]
+  return (
+    <Modal title="Send on WhatsApp" onClose={onClose} footer={ready ? <><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={f.processing || (by.free && !f.data.body.trim())} onClick={send}>{f.processing ? 'Sending' : 'Send'}</button></> : <button className="btn" onClick={onClose}>Close</button>}>
+      <div className="space-y-4">
+        {error && <Note tone="bad"><span role="alert">{error}</span></Note>}
+        {by.problem ? <Note tone="warn">{by.problem}</Note> : <p>To {name}{by.to && <>, <span className="num">{by.to}</span></>}</p>}
+        {ready && by.free && <Field label="Message" hint="The private link is added at the end."><Area rows={5} maxLength={3000} value={f.data.body} onChange={e => f.setData('body', e.target.value)} /></Field>}
+        {ready && !by.free && <div><p className="label">The customer sees</p><p className="mt-1 rounded-xl bg-accent-soft px-3 py-2 break-words whitespace-pre-line">{by.template}</p></div>}
+        {ready && again && <p className="text-sm text-muted">This makes a new link. The one sent before stops working.</p>}
+        {!ready && !by.problem && <><p>This customer has not written in the last 24 hours, so WhatsApp allows only an approved template. Packo needs one with the name <b>quotation_link</b>. Make it once in WhatsApp Manager at Meta, with this text:</p>
+          <p className="rounded-xl bg-soft px-3 py-2 break-words">{'Hello {{1}}, your moving quotation {{2}} for {{3}} is ready. Read and accept it here: {{4}} Thank you.'}</p>
+          <p>After Meta approves it, a manager gets it into Packo under Campaigns, Templates. Until then, use Customer link and send that yourself.</p></>}
+      </div>
+    </Modal>
+  )
+}
+
+function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId, message, whatsapp }: { quotation: any; cards: RateCard[]; lead: any; taxRules: TaxRule[]; survey: any; stairFloors: number; jobId?: number; message?: string; whatsapp?: ByWhatsApp | null }) {
   const { lookups, flash } = useShared()
   const locked = !!q.id && q.status !== 'draft'
   const firstRule = defaultRule(taxRules)
@@ -51,7 +75,7 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId,
     place_of_supply: q.place_of_supply, moving_from: q.moving_from ?? '', moving_to: q.moving_to ?? '', move_date: q.move_date ?? '', total_cft: q.total_cft ?? 0, survey_id: q.survey_id ?? null, branch_id: q.branch_id ?? null, discount_paise: q.discount_paise ?? 0, advance_paise: q.advance_paise ?? 0,
     terms: q.terms ?? '', notes: q.notes ?? '', lines: (q.lines.length ? q.lines.map((l: any) => ({ description: l.description, qty: l.qty, unit: l.unit, rate_paise: l.rate_paise, tax_rule_id: l.tax_rule_id, tax_mode: l.tax_mode, tax_rate: l.tax_rate })) : [blankLine(firstRule)]) as Line[],
   })
-  const [open, setOpen] = useState<'calc' | 'delete' | 'accept' | null>(null)
+  const [open, setOpen] = useState<'calc' | 'delete' | 'accept' | 'whatsapp' | null>(null)
   const home = useHomeState(f.data.branch_id)
   const status = q.expired ? 'expired' : q.status
   const bind = (k: string) => ({ disabled: locked, value: f.data[k] ?? '', onChange: (e: any) => f.setData(k, e.target.value) })
@@ -62,6 +86,7 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId,
     <Page back={{ href: `/leads/${lead.id}?tab=quotes`, label: lead.name }} title={q.id ? `Quotation ${q.label}` : 'New quotation'} note={q.id && <span className="flex flex-wrap items-center gap-2"><Badge tone={QUOTE_TONE[status]}>{plain(status)}</Badge>{q.viewed_at && <span>Opened by the customer {when(q.viewed_at)}</span>}{q.decided_at && <span>{plain(q.status)} by {q.decided_by}, {when(q.decided_at)}</span>}</span>}
       actions={<>
         {q.id && <a className="btn" href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener"><FileText size={16} aria-hidden /> PDF</a>}
+        {q.id && live && whatsapp && <button className="btn" disabled={f.isDirty && !locked} title={f.isDirty && !locked ? 'Save your changes first' : undefined} onClick={() => setOpen('whatsapp')}><MessageSquareText size={16} aria-hidden /> Send on WhatsApp</button>}
         {q.id && live && <button className="btn" disabled={f.isDirty && !locked} title={f.isDirty && !locked ? 'Save your changes first' : undefined} onClick={() => act('link')}><Link2 size={16} aria-hidden /> {q.has_link ? 'New customer link' : 'Customer link'}</button>}
         {q.id && live && <button className="btn" onClick={() => setOpen('accept')}>Customer accepted</button>}
         {q.status === 'sent' && <button className="btn" onClick={() => act('reject')}>Rejected</button>}
@@ -71,7 +96,7 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId,
         {!locked && <button className="btn-primary" disabled={f.processing} onClick={save}>Save</button>}</>}>
       <Head title={q.id ? `Quotation ${q.label}` : 'New quotation'} />
       {f.hasErrors && !Object.keys(f.errors)[0].startsWith('lines') && <Note tone="bad" className="mb-4">{Object.values(f.errors)[0] as string}</Note>}
-      {q.has_link && live && message && <Note className="mb-4">{flash.link ? <><a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message + flash.link)} target="_blank" rel="noopener">Open WhatsApp with the message and this link</a>.</> : <>After you copy the link, <a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message)} target="_blank" rel="noopener">open WhatsApp with a ready message</a> and paste it.</>} Or <a className="font-semibold underline" href={telLink(q.customer_phone ?? lead.phone)}>call the customer</a>.</Note>}
+      {q.has_link && live && message && <Note className="mb-4">{whatsapp && !whatsapp.problem && (whatsapp.free || whatsapp.template) ? <>The customer has a private link to this quotation. {whatsapp.chat && <><Link className="font-semibold underline" href={`/inbox/${whatsapp.chat}`}>See the WhatsApp chat</Link>.</>}</> : flash.link ? <><a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message + flash.link)} target="_blank" rel="noopener">Open WhatsApp with the message and this link</a>.</> : <>After you copy the link, <a className="font-semibold underline" href={waLink(q.customer_phone ?? lead.phone, message)} target="_blank" rel="noopener">open WhatsApp with a ready message</a> and paste it.</>} Or <a className="font-semibold underline" href={telLink(q.customer_phone ?? lead.phone)}>call the customer</a>.</Note>}
       <div className="space-y-4">
         <Card title="Customer and move"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Name" error={f.errors.customer_name}><Input {...bind('customer_name')} /></Field><Field label="Phone" error={f.errors.customer_phone}><Input {...bind('customer_phone')} /></Field><Field label="Email" error={f.errors.customer_email}><Input type="email" {...bind('customer_email')} /></Field><Field label="GSTIN, if a business" error={f.errors.customer_gstin}><Input maxLength={15} {...bind('customer_gstin')} onChange={e => { const g = e.target.value.toUpperCase(); f.setData((d: any) => ({ ...d, customer_gstin: g, ...(g.length === 15 && lookups.states[g.slice(0, 2)] ? { place_of_supply: g.slice(0, 2) } : {}) })) }} /></Field>
@@ -87,6 +112,7 @@ function Edit({ quotation: q, lead, taxRules, survey, stairFloors, cards, jobId,
         <Card title="Advance, notes and terms"><div className="grid gap-3 sm:grid-cols-2"><Field label="Advance to confirm the booking (₹)" error={f.errors.advance_paise}><Money disabled={locked} value={f.data.advance_paise} onChange={v => f.setData('advance_paise', v)} /></Field><Field label="Notes for the customer" error={f.errors.notes}><Input {...bind('notes')} /></Field><Field label="Terms" className="sm:col-span-2" error={f.errors.terms}><Area rows={5} {...bind('terms')} /></Field></div></Card>
       </div>
       {open === 'calc' && <Calculator cards={cards} start={{ cft: survey?.total_cft ?? f.data.total_cft ?? '', stair_floors: stairFloors, declared_value: (survey?.declared ?? 0) / 100 }} onClose={() => setOpen(null)} onUse={(ls, cft) => { const keep = f.data.lines.filter((l: Line) => l.description.trim()); const rule = f.data.lines[0]?.tax_rule_id ?? firstRule; f.setData((d: any) => ({ ...d, lines: [...keep, ...ls.map(l => ({ ...l, tax_rule_id: rule }))], total_cft: +d.total_cft || cft })); setOpen(null) }} />}
+      {open === 'whatsapp' && whatsapp && <SendWhatsApp id={q.id} by={whatsapp} name={lead.name} text={message ?? ''} again={q.has_link} onClose={() => setOpen(null)} />}
       {open === 'delete' && <Confirm title="Delete this draft?" text="The number is not used again." action="Delete draft" onClose={() => setOpen(null)} onYes={() => router.delete(`/quotations/${q.id}`)} />}
       {open === 'accept' && <Confirm bad={false} title="Has the customer accepted?" text={`This books the move${q.move_date ? ` for ${date(q.move_date)}` : ''} and starts a job. Use it when the customer agreed by phone or in person.`} action="Yes, accepted" onClose={() => setOpen(null)} onYes={() => { setOpen(null); act('accept') }} />}
     </Page>

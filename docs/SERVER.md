@@ -88,5 +88,5 @@ Going back does not undo database changes. Before every update Packo saves a cop
 
 - **Connections**: sign in as an admin and open Connections. Each service there lists what to copy from where. Try each one with your own number or a small amount first.
 - **Ubuntu, MySQL and Redis** update themselves, and the server restarts at 4:30 am when an update needs it.
-- **FrankenPHP (PHP and the web server) does not.** About once a month, look at its [releases](https://github.com/php/frankenphp/releases). To update, change `FRANKENPHP_VERSION` and `FRANKENPHP_SHA` in `deploy/setup.sh`, let the checks on GitHub pass, then run the setup and `packo-deploy` again.
+- **FrankenPHP (PHP and the web server) does not.** About once a month, look at its [releases](https://github.com/php/frankenphp/releases). To update, open Actions on GitHub, choose "Keep a copy of FrankenPHP", press Run workflow and type the version. It checks who built the file and keeps a copy among this repository's releases. Put the two lines it shows into `deploy/setup.sh`, let the checks on GitHub pass, then run the setup and `packo-deploy` again.
 - **Laravel and other packages**: GitHub opens update suggestions every week. Merge them when the checks are green, then run `packo-deploy`.

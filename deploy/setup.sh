@@ -10,6 +10,7 @@ set -euo pipefail
 BRANCH="${BRANCH:-main}"
 TLS_INTERNAL="${TLS_INTERNAL:-}"   # Only for tests: a self-made certificate instead of a real one.
 
+# A copy kept among the releases of the Packo repository. FrankenPHP itself replaces its file every night.
 FRANKENPHP_VERSION=1.14.2
 FRANKENPHP_SHA=241f2c595e7fb1b449e2952632ea35250073ca47e2d8a7f286dca6efd94d16b7
 COMPOSER_VERSION=2.11.4
@@ -61,7 +62,7 @@ fetch() { # address, checksum, file
 }
 say 'FrankenPHP (web server and PHP), Composer and Node'
 install -d -m 755 /opt/packo
-fetch "https://github.com/php/frankenphp/releases/download/v$FRANKENPHP_VERSION/frankenphp-linux-x86_64" "$FRANKENPHP_SHA" /opt/packo/frankenphp
+fetch "https://github.com/narendersinghh/Packo/releases/download/frankenphp-$FRANKENPHP_VERSION-${FRANKENPHP_SHA:0:12}/frankenphp-linux-x86_64" "$FRANKENPHP_SHA" /opt/packo/frankenphp
 fetch "https://getcomposer.org/download/$COMPOSER_VERSION/composer.phar" "$COMPOSER_SHA" /opt/packo/composer.phar
 fetch "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz" "$NODE_SHA" /opt/packo/node.tar.xz
 [ "$(/opt/packo/node/bin/node -v 2>/dev/null)" = "v$NODE_VERSION" ] || { rm -rf /opt/packo/node; mkdir /opt/packo/node; tar -xJf /opt/packo/node.tar.xz -C /opt/packo/node --strip-components=1 --no-same-owner; }

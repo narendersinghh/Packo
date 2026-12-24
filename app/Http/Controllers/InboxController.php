@@ -172,14 +172,14 @@ class InboxController extends Controller
         } else {
             WhatsApp::text($chat, $data['body']);
         }
-        $this->takeOver($chat);
+        self::takeOver($chat);
         AuditLog::record('sent a WhatsApp message', $chat->loadMissing('lead')->lead ?? $chat);
 
         return back();
     }
 
     /** When a person writes, the bot or AI stops answering in this chat. */
-    private function takeOver(WaChat $chat): void
+    public static function takeOver(WaChat $chat): void
     {
         if ($chat->mode !== 'person') {
             $chat->update(['mode' => 'person']);
@@ -197,7 +197,7 @@ class InboxController extends Controller
     {
         $this->mine($chat);
         WhatsApp::sendTemplate($chat, ...$this->templateData($request));
-        $this->takeOver($chat);
+        self::takeOver($chat);
         AuditLog::record('sent a WhatsApp message', $chat->loadMissing('lead')->lead ?? $chat);
 
         return back();

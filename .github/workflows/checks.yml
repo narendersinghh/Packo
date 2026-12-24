@@ -40,7 +40,8 @@ jobs:
       - name: Install the same PHP as the server
         run: |
           value() { grep -oP "^$1=\K\S+" deploy/setup.sh; }
-          curl -fsSL -o frankenphp "https://github.com/php/frankenphp/releases/download/v$(value FRANKENPHP_VERSION)/frankenphp-linux-x86_64"
+          sha=$(value FRANKENPHP_SHA)
+          curl -fsSL -o frankenphp "https://github.com/narendersinghh/Packo/releases/download/frankenphp-$(value FRANKENPHP_VERSION)-${sha:0:12}/frankenphp-linux-x86_64"
           curl -fsSL -o composer.phar "https://getcomposer.org/download/$(value COMPOSER_VERSION)/composer.phar"
           printf '%s  frankenphp\n%s  composer.phar\n' "$(value FRANKENPHP_SHA)" "$(value COMPOSER_SHA)" | sha256sum -c
           sudo install -m 755 frankenphp /usr/local/bin/frankenphp

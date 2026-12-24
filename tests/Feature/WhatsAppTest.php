@@ -6,6 +6,7 @@ use App\Events\WhatsAppReceived;
 use App\Jobs\SendWhatsApp;
 use App\Models\Connection;
 use App\Models\Lead;
+use App\Models\Quotation;
 use App\Models\WaChat;
 use App\Models\WaMessage;
 use App\Models\WaReply;
@@ -356,6 +357,85 @@ class WhatsAppTest extends TestCase
         Http::assertSent(fn ($r) => ($r['image'] ?? null) === ['id' => '9001', 'caption' => 'Our truck']);
         $this->assertSame(['person', 'sent'], [$chat->fresh()->mode, WaMessage::sole()->status]);
         $this->post("/inbox/{$chat->id}/messages", ['file' => UploadedFile::fake()->create('x.zip', 10, 'application/zip')])->assertSessionHasErrors('file');
+    }
+
+    private function quotation(Lead $lead): Quotation
+    {
+        $this->post("/leads/{$lead->id}/quotations", $this->document())->assertSessionHasNoErrors();
+
+        return $lead->quotations()->latest('id')->first();
+    }
+
+    /** The link in the message opens the quotation. */
+    private function opens(string $body, bool $yes = true): void
+    {
+        preg_match('~https?://\S+/q/\w+~', $body, $m);
+        $r = $this->get(parse_url($m[0], PHP_URL_PATH));
+        $yes ? $r->assertOk() : $r->assertNotFound();
+    }
+
+    public function test_a_quotation_goes_out_as_a_message_and_the_new_link_works(): void
+    {
+        $q = $this->quotation($lead = $this->lead());
+        $this->get("/quotations/{$q->id}")->assertInertia(fn ($p) => $p->where('whatsapp', null));
+        $this->post("/quotations/{$q->id}/whatsapp", ['body' => 'Hello'])->assertSessionHasErrors('body');
+        $this->assertSame('draft', $q->fresh()->status);
+
+        $this->connect();
+        $chat = $this->open($lead);
+        $chat->update(['mode' => 'ai']);
+        $this->on($this->sales)->get("/quotations/{$q->id}")->assertInertia(fn ($p) => $p->where('whatsapp.free', true)->where('whatsapp.problem', null)->where('whatsapp.chat', $chat->id));
+        $this->post("/quotations/{$q->id}/whatsapp", ['body' => 'Hello Asha, please see:'])->assertSessionHasNoErrors()->assertSessionHas('success', 'The quotation is on its way by WhatsApp.');
+        $first = WaMessage::sole();
+        $this->assertStringStartsWith("Hello Asha, please see:\n\nhttp", $first->body);
+        $this->assertSame(['person', $this->sales->id, 'sent'], [$first->sender, $first->user_id, $first->status]);
+        $this->assertSame(['sent', 'person'], [$q->fresh()->status, $chat->fresh()->mode]);
+        $this->opens($first->body);
+        // Sent once more: only the newest link counts.
+        $this->post("/quotations/{$q->id}/whatsapp", ['body' => 'Again'])->assertSessionHas('success', 'The quotation is on its way by WhatsApp. The earlier link has stopped working.');
+        $this->opens($first->body, false);
+        $this->opens(WaMessage::latest('id')->first()->body);
+    }
+
+    public function test_a_quotation_uses_the_template_when_the_customer_has_not_written(): void
+    {
+        $this->connect();
+        $q = $this->quotation($lead = $this->lead());
+        $page = fn () => $this->get("/quotations/{$q->id}")->viewData('page')['props']['whatsapp'];
+        $this->assertSame([false, null, null], [$page()['free'], $page()['problem'], $page()['template']]);
+        $this->post("/quotations/{$q->id}/whatsapp")->assertSessionHasErrors('template');
+        $this->assertSame('draft', $q->fresh()->status);
+
+        WaTemplate::create(['meta_id' => '9', 'name' => 'quotation_link', 'language' => 'en', 'status' => 'APPROVED', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Hello {{1}}, quotation {{2}} for {{3}}: {{4}} Thank you.']]]);
+        $this->assertStringContainsString("Hello Asha, quotation {$q->label()} for ₹", $page()['template']);
+        $this->post("/quotations/{$q->id}/whatsapp")->assertSessionHasNoErrors();
+        $m = WaMessage::sole();
+        $this->assertSame(['template', 'sent'], [$m->type, $m->status]);
+        $this->opens($m->body);
+
+        // Refused: the link that the customer already has keeps working.
+        $chat = WhatsApp::chat($lead);
+        $this->post("/quotations/{$q->id}/whatsapp", ['body' => 'Free text, but nobody wrote'])->assertSessionHasErrors('body');
+        $chat->update(['opted_out_at' => now()]);
+        $this->assertStringContainsString('STOP', $page()['problem']);
+        $this->post("/quotations/{$q->id}/whatsapp")->assertSessionHasErrors('body');
+        $this->assertSame(1, WaMessage::count());
+        $this->opens($m->body);
+    }
+
+    public function test_a_quotation_does_not_go_into_the_chat_of_a_colleague(): void
+    {
+        $this->connect();
+        $this->open($this->lead(['owner_id' => $this->admin->id]));
+        // An older lead of the same customer, which belongs to someone else.
+        $mine = $this->lead(['phone' => '9000000002']);
+        $mine->forceFill(['phone' => '9000000001'])->saveQuietly();
+        $q = $this->on($this->sales)->quotation($mine);
+        $this->post("/quotations/{$q->id}/whatsapp", ['body' => 'Hello'])->assertSessionHasErrors('body');
+        $this->assertSame([0, 'draft'], [WaMessage::count(), $q->fresh()->status]);
+
+        $other = $this->on($this->admin)->quotation($this->lead(['phone' => '9000000003', 'owner_id' => $this->admin->id]));
+        $this->on($this->sales)->post("/quotations/{$other->id}/whatsapp")->assertForbidden();
     }
 
     public function test_people_see_only_their_chats_and_companies_stay_apart(): void
