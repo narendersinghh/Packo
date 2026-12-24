@@ -56,7 +56,7 @@ class TaskController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), [], ['title' => 'task']);
         if (! empty($data['lead_id'])) {
             $this->allow(Lead::find($data['lead_id']));
         }
@@ -73,7 +73,7 @@ class TaskController extends Controller
         $rules = array_map(fn ($r) => ['sometimes', ...(is_array($r) ? $r : explode('|', $r))], $this->rules());
         // Someone who left may stay on an old task, but nobody new can be given to a switched-off person.
         $rules['assignee_id'] = ['sometimes', 'required', $request->integer('assignee_id') === $task->assignee_id ? $this->own('users') : $this->own('users')->where('active', true)];
-        $data = $request->validate([...$rules, 'status' => ['sometimes', Rule::in(['pending', 'done', 'cancelled'])]]);
+        $data = $request->validate([...$rules, 'status' => ['sometimes', Rule::in(['pending', 'done', 'cancelled'])]], [], ['title' => 'task']);
         // A task on someone else's lead can be given to this person, so only a different lead is checked.
         if (! empty($data['lead_id']) && (int) $data['lead_id'] !== $task->lead_id) {
             $this->allow(Lead::find($data['lead_id']));
