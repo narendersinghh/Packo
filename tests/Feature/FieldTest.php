@@ -364,6 +364,11 @@ class FieldTest extends TestCase
         $this->get('/claims?status=settled&source=customer&q=Asha')->assertInertia(fn ($p) => $p->where('claims.total', 1));
         $this->get('/claims?status=open')->assertInertia(fn ($p) => $p->where('claims.total', 0));
         $this->get("/claims/{$claim->id}")->assertOk();
+
+        // "Paid" pressed by mistake: the agreed amount stays, only the payment is taken back.
+        $this->on($this->sales)->post("/claims/{$claim->id}/status", ['status' => 'approved'])->assertForbidden();
+        $this->on($this->admin)->post("/claims/{$claim->id}/status", ['status' => 'approved'])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', 150000, null, null], array_values($claim->fresh()->only('status', 'settled_paise', 'settled_on', 'settled_how')));
     }
 
     public function test_storage_makes_one_draft_invoice_a_month(): void

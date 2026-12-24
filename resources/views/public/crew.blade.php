@@ -33,6 +33,7 @@
 
     <section class="card mt-4 p-4">
         <h2 class="font-semibold">Status: {{ $words[$move->status] }}</h2>
+        @if ($next === 'in_transit' && ($left = $items->where('loaded', false)->count()))<p class="mt-1 text-warn">{{ $left }} {{ $left === 1 ? 'package is' : 'packages are' }} not ticked as loaded.</p>@endif
         @if ($next)<form method="post" action="{{ $base }}/status" class="mt-3" data-send="Status: {{ $words[$next] }}">@csrf<input type="hidden" name="status" value="{{ $next }}"><button class="btn-primary min-h-14 w-full text-lg">{{ $start[$next] }}</button></form>
         @elseif ($move->status === 'in_transit')<p class="mt-1 text-muted">When you unload, take the signature at the bottom of this page.</p>@endif
     </section>

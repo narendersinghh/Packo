@@ -17,6 +17,11 @@ abstract class Controller
     /** The same for moments, which the database keeps only until January 2038. */
     public const MOMENT = 'after_or_equal:2000-01-01|before:2038-01-01';
 
+    /** Ten to fifteen digits. */
+    protected const PHONE = 'regex:/^(?=(?:\D*\d){10,15}\D*$)[0-9+\-\s()]{10,20}$/';
+
+    protected const PHONE_WORDS = 'Enter a phone number with at least 10 digits.';
+
     /** The id must exist inside the current company. */
     protected function own(string $table): Exists
     {

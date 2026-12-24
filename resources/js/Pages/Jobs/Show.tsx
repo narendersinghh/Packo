@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { cx, date, money, plain, today, useShared } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
 import { PAY_TONE, PAY_WORD } from '../../parts/tones'
+import { useUnsaved } from '../../parts/unsaved'
 import { jobSlots, Panels } from '../../slots'
 import { Area, Badge, Card, Check, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Steps, Tabs } from '../../ui'
 
@@ -35,6 +36,7 @@ function Packing({ job, surveyItems }: { job: any; surveyItems: { room: string; 
   const [items, setItems] = useState<any[]>(job.packing_items)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
+  useUnsaved(dirty, 'Leave without saving the packing list?')
   const put = (x: any[]) => { setItems(x); setDirty(true) }
   const change = (n: number, p: any) => put(items.map((i, k) => (k === n ? { ...i, ...p } : i)))
   const save = () => router.put(`/jobs/${job.id}/packing`, { items }, { preserveScroll: true, onSuccess: p => { setItems((p.props as any).job.packing_items); setDirty(false); setError('') }, onError: e => setError(Object.values(e)[0]) })
@@ -55,23 +57,27 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
   const f = useForm({ packing_date: job.packing_date ?? '', loading_date: job.loading_date ?? '', delivery_date: job.delivery_date ?? '', vehicle_number: job.vehicle_number ?? '', driver_name: job.driver_name ?? '', driver_phone: job.driver_phone ?? '', crew: job.crew ?? '', instructions: job.instructions ?? '' })
   const [lr, setLr] = useState<any>(null)
   const [open, setOpen] = useState<'pay' | 'cancel' | null>(null)
+  const [ask, setAsk] = useState<string | null>(null)
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.search).get('tab'); return TABS.some(x => x[0] === t) ? t! : 'plan' })
   const pick = (t: string) => { setTab(t); history.replaceState(history.state, '', `/jobs/${job.id}?tab=${t}`) }
   // Hidden, not removed, so that a half-filled form in another tab is not lost.
   const part = (k: string, children?: ReactNode) => <div key={k} hidden={k !== tab} className="space-y-4">{children}<Panels slots={jobSlots.filter(x => x.tab?.[0] === k)} extras={extras} record={job} /></div>
   const at = FLOW.indexOf(job.status)
-  const next = FLOW[at + 1]
+  const next = at < 0 ? undefined : FLOW[at + 1]
   const setStatus = (status: string) => router.post(`/jobs/${job.id}/status`, { status }, { preserveScroll: true })
+  // Steps that tell the customer something, or undo what happened, are not done by one wrong tap.
+  const over = (s: string) => FLOW.indexOf(s) >= 4
+  const step = (s: string) => ((over(s) && !over(job.status)) || FLOW.indexOf(s) < at ? setAsk(s) : setStatus(s))
   // What is assigned under Vehicle and crew is shown here, not typed.
   const plan = extras.Assignment ?? { vehicles: [], crew: [] }
   const fixed = (k: string) => (k === 'vehicle_number' ? plan.vehicles.length > 0 : k.startsWith('driver_') ? plan.vehicles.some((v: any) => v.driver_name) : k === 'crew' && plan.crew.length > 0)
   const box = (k: keyof typeof f.data, label: string, type = 'text') => <Field label={label} error={f.errors[k]}><Input type={type} disabled={fixed(k)} value={fixed(k) ? job[k] ?? '' : f.data[k]} onChange={e => f.setData(k, k === 'vehicle_number' ? e.target.value.toUpperCase() : e.target.value)} /></Field>
   return (
     <Page back={{ href: '/jobs', label: 'Jobs' }} title={`Job ${job.number}`} note={<><Link className="link" href={`/leads/${lead.id}`}>{lead.name}</Link>, {lead.phone}</>} actions={<>
-      {user.manage && !['closed', 'cancelled'].includes(job.status) && <button className="btn" onClick={() => setOpen('cancel')}>Cancel job</button>}{next && <button className="btn-primary" onClick={() => setStatus(next)}>Mark as {plain(next).toLowerCase()}</button>}</>}>
+      {user.manage && !['closed', 'cancelled'].includes(job.status) && <button className="btn" onClick={() => setOpen('cancel')}>Cancel job</button>}{next && <button className="btn-primary" onClick={() => step(next)}>Mark as {plain(next).toLowerCase()}</button>}</>}>
       <Head title={`Job ${job.number}`} />
-      {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled.</Note> : <Steps label="Progress" fill at={job.status} onPick={setStatus} items={FLOW.map(s => [s, plain(s)])} />}
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
+      {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled. {user.manage && <button className="font-semibold underline" onClick={() => setAsk('booked')}>Open it again</button>}</Note> : <Steps label="Progress" fill at={job.status} onPick={step} items={FLOW.map(s => [s, plain(s)])} />}
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
           <Tabs label="Sections" value={tab} onChange={pick} items={TABS.filter(([k]) => k !== 'costs' || jobSlots.some(x => x.tab?.[0] === k && extras[x.name] != null))} />
           {part('plan',
@@ -85,7 +91,7 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
           {part('delivery')}
           {part('costs')}
         </div>
-        <aside className="space-y-4">
+        <aside className="space-y-4 max-xl:grid max-xl:items-start max-xl:gap-4 max-xl:space-y-0 md:max-xl:grid-cols-2">
           <Card title="Money"><dl className="space-y-1.5"><div className="flex justify-between"><dt>Quoted</dt><dd className="num">{job.quotation ? <Link className="link" href={`/quotations/${job.quotation.id}`}>{money(job.quotation.total_paise)}</Link> : 'No quotation'}</dd></div>{job.quotation?.advance_paise > 0 && <div className="flex justify-between"><dt>Advance asked</dt><dd className="num">{money(job.quotation.advance_paise)}</dd></div>}<div className="flex justify-between font-semibold"><dt>Received</dt><dd className="num">{money(received)}</dd></div></dl>
             <div className="mt-4 grid gap-2"><button className="btn" onClick={() => setOpen('pay')}>Record advance</button><button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}>Make invoice</button></div></Card>
           {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{PAY_WORD[i.pay_status]}</Badge></span></span></Link></li>)}</ul></Card>}
@@ -94,7 +100,10 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
       </div>
       {lr && <LrForm job={job} lr={lr.id ? lr : undefined} defaults={lrDefaults} onClose={() => setLr(null)} />}
       {open === 'pay' && <PaymentForm leadId={lead.id} unallocated={unallocated} onClose={() => setOpen(null)} />}
-      {open === 'cancel' && <Confirm title="Cancel this job?" text="The lead stays as it is, so also move it to Lost if the customer is not coming back." action="Cancel job" onClose={() => setOpen(null)} onYes={() => { setOpen(null); setStatus('cancelled') }} />}
+      {ask && <Confirm bad={false} title={over(ask) ? `Mark as ${plain(ask).toLowerCase()}?` : job.status === 'cancelled' ? 'Open this job again?' : `Set this job back to ${plain(ask).toLowerCase()}?`}
+        text={over(ask) ? `The lead counts as finished, the vehicle and crew become free, and automatic messages about the delivery go to the customer.${extras.Delivery?.proof ? '' : ' There is no signed delivery proof yet.'}` : job.status === 'cancelled' ? 'It starts at Booked. Check the vehicle and crew, because they may be on another job by now.' : 'Only to correct a mistake. The customer sees this on the tracking page.'}
+        action={over(ask) ? `Mark as ${plain(ask).toLowerCase()}` : job.status === 'cancelled' ? 'Open again' : 'Set back'} onClose={() => setAsk(null)} onYes={() => { setAsk(null); setStatus(ask) }} />}
+      {open === 'cancel' && <Confirm title="Cancel this job?" text="The vehicle and crew become free. Hire amounts, vendors and material of this job stay as they are, so correct them if they are not needed. The lead stays as it is: move it to Lost if the customer is not coming back." action="Cancel job" onClose={() => setOpen(null)} onYes={() => { setOpen(null); setStatus('cancelled') }} />}
     </Page>
   )
 }

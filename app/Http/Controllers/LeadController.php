@@ -13,8 +13,8 @@ use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\CallLog;
 use App\Services\Leads;
-use App\Support\Slots;
 use App\Support\India;
+use App\Support\Slots;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,8 +29,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class LeadController extends Controller
 {
     /** 10 to 15 digits, however they are spaced. */
-    private const PHONE = 'regex:/^(?=(?:\D*\d){10,15}\D*$)[0-9+\-\s()]{10,20}$/';
-
     private const LIST = ['id', 'number', 'name', 'phone', 'stage_id', 'source_id', 'owner_id', 'rating', 'value_paise', 'tags', 'pickup_city', 'drop_city',
         'home_size', 'move_date', 'next_follow_up_at', 'do_not_call', 'created_at'];
 

@@ -76,7 +76,7 @@ function Editor({ job, onClose }: { job: any; onClose: () => void }) {
   const day = (label: string, value: string, set: (v: string) => void, min?: string) => <Field label={label}><Input type="date" min={min} value={value} onChange={e => set(e.target.value)} /></Field>
 
   return (
-    <Modal wide title="Vehicle and crew" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className={open.length ? 'btn-bad' : 'btn-primary'} disabled={busy || !whole || (open.length > 0 && (!user.manage || !reason.trim()))} onClick={save}>{open.length ? 'Save anyway' : 'Save'}</button></>}>
+    <Modal wide title="Vehicle and crew" onClose={onClose} footer={<>{open.length > 0 && !reason.trim() && <span className="mr-auto self-center text-sm text-bad">{open.length === 1 ? '1 warning' : `${open.length} warnings`} at the end of this list</span>}<button className="btn" onClick={onClose}>Cancel</button><button className={open.length ? 'btn-bad' : 'btn-primary'} disabled={busy || !whole || (open.length > 0 && (!user.manage || !reason.trim()))} onClick={save}>{open.length ? 'Save anyway' : 'Save'}</button></>}>
       <div className="space-y-5">
         {other.length > 0 && <Note tone="bad">{other[0][1]}</Note>}
         {!o.span[0] && <Note tone="warn">This job has no dates yet. Save them under Plan first, so they fill in here by themselves.</Note>}
