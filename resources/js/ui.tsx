@@ -3,10 +3,34 @@ import { ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { clean, cx, type Paged } from './lib'
 
-export function Page({ title, note, actions, back, children }: { title: ReactNode; note?: ReactNode; actions?: ReactNode; back?: { href: string; label: string }; children: ReactNode }) {
+/** Fades the side of a sideways scrolling part where more is hidden, and brings the chosen item into view. The look is `.strip` in app.css. */
+export function useStrip<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const mark = () => { el.dataset.more = [el.scrollLeft > 4 && 'left', el.scrollLeft + el.clientWidth < el.scrollWidth - 4 && 'right'].filter(Boolean).join(' ') }
+    const on = el.querySelector<HTMLElement>('[aria-pressed=true],[aria-current]:not([aria-current=false])')
+    if (on && on.textContent !== seen.current && !el.matches('.table-strip')) { seen.current = on.textContent; const a = on.getBoundingClientRect(), b = el.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) el.scrollLeft += a.left - b.left - 40 }
+    mark()
+    const size = new ResizeObserver(mark)
+    size.observe(el); if (el.firstElementChild) size.observe(el.firstElementChild)
+    el.addEventListener('scroll', mark, { passive: true })
+    return () => { size.disconnect(); el.removeEventListener('scroll', mark) }
+  })
+  return ref
+}
+/** A row of buttons or links that scrolls sideways when it does not fit. */
+export function Strip({ as = 'nav', className, ...p }: ComponentProps<'nav'> & { as?: 'nav' | 'div' | 'ol' }) {
+  const Tag = as as 'nav'
+  return <Tag ref={useStrip<HTMLElement>()} className={cx('strip', className)} {...p} />
+}
+
+export function Page({ title, note, actions, back, narrow, children }: { narrow?: boolean; title: ReactNode; note?: ReactNode; actions?: ReactNode; back?: { href: string; label: string }; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6">
-      {back && <Link href={back.href} className="link mb-1 inline-flex items-center gap-1 text-sm"><ChevronLeft size={16} aria-hidden /> {back.label}</Link>}
+    <div className={cx('mx-auto w-full px-4 py-5 sm:px-6', narrow ? 'max-w-3xl' : 'max-w-7xl')}>
+      {back && <Link href={back.href} className="link back mb-1 inline-flex items-center gap-1 text-sm"><ChevronLeft size={16} aria-hidden /> {back.label}</Link>}
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0"><h1 className="text-2xl font-bold break-words">{title}</h1>{note && <div className="mt-0.5 text-muted">{note}</div>}</div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -94,9 +118,9 @@ export function Confirm({ title, text, action, onClose, onYes, bad = true, busy 
 
 export function Tabs({ items, value, onChange, label }: { items: [string, ReactNode][]; value: string; onChange: (v: string) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-soft p-1 [scrollbar-width:none]">
+    <div ref={useStrip<HTMLDivElement>()} role="group" aria-label={label} className="strip max-w-full gap-1 rounded-lg bg-soft p-1 sm:flex-wrap">
       {items.map(([k, l]) => <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)}
-        className={cx('min-h-8 rounded-md px-3 py-1 text-sm font-semibold whitespace-nowrap', k === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>)}
+        className={cx('min-h-10 rounded-md px-3 py-1 text-sm font-semibold whitespace-nowrap sm:min-h-8', k === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>)}
     </div>
   )
 }
@@ -105,6 +129,7 @@ export function Tabs({ items, value, onChange, label }: { items: [string, ReactN
 export const go = (filters: Record<string, any>, url = window.location.pathname) => router.get(url, clean(filters), { preserveState: true, preserveScroll: true, replace: true })
 
 export function Pager<T>({ of, filters }: { of: Paged<T>; filters: Record<string, any> }) {
+  if (!of.total) return null
   if (of.pages < 2) return <p className="px-4 py-3 text-sm text-muted">{of.total} in total</p>
   return (
     <nav aria-label="Pages" className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-muted">
@@ -133,8 +158,9 @@ export function SearchBox({ value, onSearch, placeholder }: { value: string; onS
   return <Input type="search" aria-label={placeholder} placeholder={placeholder} value={text} onChange={e => setText(e.target.value)} className="mt-0! w-full sm:w-64" />
 }
 
+/** On small screens the first column stays in place while the others scroll sideways. */
 export const Table = ({ head, children }: { head: ReactNode; children: ReactNode }) => (
-  <div className="relative overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-line">{head}</tr></thead><tbody className="divide-y divide-line">{children}</tbody></table></div>
+  <div ref={useStrip<HTMLDivElement>()} className="table-strip relative overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-line">{head}</tr></thead><tbody className="divide-y divide-line">{children}</tbody></table></div>
 )
 
 export function Bars({ rows, format = String }: { rows: { label: ReactNode; value: number; note?: ReactNode; color?: string }[]; format?: (n: number) => string }) {
