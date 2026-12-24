@@ -303,6 +303,14 @@ class MoneyBugsTest extends TestCase
         $this->assertNotNull($quote->fresh()->viewed_at);
     }
 
+    public function test_the_owner_gets_a_task_when_a_customer_declines(): void
+    {
+        $quote = $this->quote($this->lead(['owner_id' => $this->sales->id]));
+        $path = parse_url($this->post("/quotations/{$quote->id}/link")->getSession()->get('link'), PHP_URL_PATH);
+        $this->post("{$path}/reject", ['reason' => 'Too costly'])->assertRedirect();
+        $this->assertSame(1, \App\Models\Task::where(['lead_id' => $quote->lead_id, 'assignee_id' => $this->sales->id, 'status' => 'pending'])->where('title', 'like', 'Quotation declined%')->count());
+    }
+
     public function test_a_customer_cannot_decline_after_the_quotation_was_accepted(): void
     {
         $quote = $this->quote($this->lead());
