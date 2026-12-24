@@ -41,6 +41,9 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    // Pretend WhatsApp, Razorpay, email and AI for trying Packo on your own computer. See practice/PracticeProvider.php.
+    'practice' => (bool) env('PRACTICE', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application URL

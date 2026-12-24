@@ -99,7 +99,7 @@ class PayLinks
             $link->update(['status' => 'failed', 'note' => 'Razorpay did not answer.']);
             self::fail('Razorpay did not answer. Try again in a minute.');
         }
-        if (! $r->successful() || ! str_starts_with((string) $r->json('short_url'), 'https://')) {
+        if (! $r->successful() || ! str_starts_with((string) $r->json('short_url'), config('services.pay_link_start', 'https://'))) {
             $link->update(['status' => 'failed', 'note' => self::reason($r)]);
             self::fail('Razorpay said: '.self::reason($r));
         }

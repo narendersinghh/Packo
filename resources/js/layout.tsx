@@ -89,7 +89,7 @@ function Flash() {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { user, company, dueTasks } = useShared()
+  const { user, company, dueTasks, practice } = useShared()
   const { url } = usePage()
   const [menu, setMenu] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -123,6 +123,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         </nav>
         <div className="border-t border-line p-3">
           <p className="truncate px-1 font-medium">{user.name}</p>
+          {/* Only on your own computer, see practice/PracticeProvider.php */}
+          {practice && user.admin ? <a href="/practice" className="btn w-full">Practice accounts</a> : null}
           <label className="flex min-h-9 items-center gap-2 px-1 text-sm text-muted"><input type="checkbox" className="size-4 accent-brand" checked={user.available} onChange={e => router.post('/availability', { available: e.target.checked }, { preserveScroll: true })} /> Available for new leads</label>
           <div className="mt-1 flex justify-between">
             <Link href="/security" className="btn-icon" aria-label="Security and password" title="Security and password"><ShieldCheck size={19} /></Link>

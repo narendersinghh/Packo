@@ -35,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(Tenant::class);
+        if ($this->app->isLocal() && config('app.practice') && class_exists(\Practice\PracticeProvider::class)) {
+            $this->app->register(\Practice\PracticeProvider::class);
+        }
     }
 
     public function boot(): void
