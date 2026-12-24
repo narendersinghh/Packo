@@ -1,0 +1,41 @@
+name: Keep a copy of FrankenPHP
+# FrankenPHP replaces its download every night under the same version number, so its checksum changes.
+# This keeps one checked copy among the releases of this repository, which deploy/setup.sh downloads.
+# Start it by hand on the Actions page, then put the version and checksum it shows into deploy/setup.sh.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, for example 1.14.2'
+        required: true
+permissions: {}
+
+jobs:
+  copy:
+    name: Check and keep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FILE: frankenphp-linux-x86_64
+    steps:
+      - name: Download
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::This is not a version.'; exit 1; }
+          curl -fsSLO "https://github.com/php/frankenphp/releases/download/v$VERSION/$FILE"
+          curl -fsSL -o LICENSE-FrankenPHP.txt "https://raw.githubusercontent.com/php/frankenphp/v$VERSION/LICENSE"
+      - name: Check the signature of the people who built it
+        run: |
+          gh attestation verify "$FILE" --repo php/frankenphp --signer-workflow php/frankenphp/.github/workflows/static.yaml
+          chmod 755 "$FILE"
+          "./$FILE" version | grep -F "v$VERSION "
+      - name: Keep it
+        run: |
+          sha=$(sha256sum "$FILE" | cut -d' ' -f1)
+          gh release create "frankenphp-$VERSION-${sha:0:12}" "$FILE" LICENSE-FrankenPHP.txt --target "$GITHUB_SHA" --latest=false --title "FrankenPHP $VERSION for the server setup" \
+            --notes "An unchanged copy of the Linux program from https://github.com/php/frankenphp/releases/tag/v$VERSION, used by deploy/setup.sh. Its signature was checked. SHA-256: $sha"
+          printf 'FRANKENPHP_VERSION=%s\nFRANKENPHP_SHA=%s\n' "$VERSION" "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
