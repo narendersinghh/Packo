@@ -46,11 +46,12 @@ export default function Captured({ filters, entries, via, results, open, connect
         <Select aria-label="Result" className="mt-0! w-auto!" value={filters.show ?? ''} onChange={e => set({ show: e.target.value })}><option value="">Any result</option><option value="open">Not a lead yet</option>{Object.entries(results).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </div>
       <Card flush>
-        {entries.data.length ? <Table head={<><th className="th">Arrived</th><th className="th">Customer</th><th className="th">From</th><th className="th">Result</th><th className="th"><span className="sr-only">Actions</span></th></>}>
+        {entries.data.length ? <Table head={<><th className="th">Arrived</th><th className="th">Customer</th><th className="th">From</th><th className="th">Campaign and form</th><th className="th">Result</th><th className="th"><span className="sr-only">Actions</span></th></>}>
           {entries.data.map(e => <tr key={e.id}>
             <td className="td whitespace-nowrap">{when(e.created_at)}</td>
             <td className="td"><span className="font-medium">{e.name || 'No name'}</span><span className="num block text-sm text-muted">{e.phone || 'No phone number'}</span></td>
-            <td className="td min-w-48">{via[e.via]}<span className="block text-sm text-muted">{[e.campaign ?? e.campaign_id, e.form ?? e.form_id].filter(Boolean).join(', ')}</span></td>
+            <td className="td whitespace-nowrap">{via[e.via]}</td>
+            <td className="td min-w-48 text-sm"><span className="block">{e.campaign ?? e.campaign_id}</span><span className="block text-muted">{e.form ?? e.form_id}</span></td>
             <td className="td min-w-40"><Badge tone={TONES[e.result]}>{results[e.result]}</Badge>{e.lead && <Link className="link ml-2 whitespace-nowrap" href={`/leads/${e.lead.id}`}>#{e.lead.number}</Link>}{e.error && <span className="mt-1 block text-sm text-muted">{e.error}</span>}</td>
             <td className="td text-right whitespace-nowrap">{['failed', 'waiting'].includes(e.result) && <button className="btn mr-2" onClick={() => router.post(`/captured/${e.id}/retry`, {}, { preserveScroll: true })}>Try again</button>}<button className="btn" onClick={() => setShown(e)}>{['invalid', 'spam'].includes(e.result) ? 'Correct' : 'Details'}</button></td>
           </tr>)}</Table>
