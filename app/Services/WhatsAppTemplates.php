@@ -39,13 +39,17 @@ class WhatsAppTemplates
         return count($seen);
     }
 
-    /** Named variables such as {{first_name}} often say what they need. */
+    /** Named variables such as {{first_name}} often say what they need. A number says nothing, but the words before it may: "Hello {{1}}", "from {{2}} to {{3}}". */
     private static function guess(WaTemplate $t): array
     {
         $same = ['customer_name' => 'name', 'customer' => 'name', 'date' => 'move_date', 'moving_date' => 'move_date', 'from' => 'pickup_city', 'from_city' => 'pickup_city', 'to' => 'drop_city', 'to_city' => 'drop_city', 'company_name' => 'company', 'owner_name' => 'owner'];
+        $body = (string) (collect($t->components)->first(fn ($c) => strtoupper($c['type'] ?? '') === 'BODY')['text'] ?? '');
+        preg_match('/^\s*(?:hello|hi|hey|dear|namaste)\W+(\d+)\W/iu', $body, $hello);
+        preg_match('/\bfrom \{\{(\d+)\}\} to \{\{(\d+)\}\}/i', $body, $way);
+        $near = array_filter(['first_name' => $hello[1] ?? null, 'pickup_city' => $way[1] ?? null, 'drop_city' => $way[2] ?? null]);
         $map = [];
         foreach ($t->slots() as $s) {
-            $field = $same[$s['name']] ?? $s['name'];
+            $field = $same[$s['name']] ?? ($s['part'] === 'body' ? array_search($s['name'], $near) : false) ?: $s['name'];
             if (isset(WaTemplate::FIELDS[$field])) {
                 $map[$s['key']] = ['field' => $field, 'fallback' => null];
             }

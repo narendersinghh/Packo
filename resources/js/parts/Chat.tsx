@@ -10,11 +10,11 @@ export interface Message {
   media: { url: string; mime: string; name: string | null } | null; media_note: string | null; buttons: string[] | null; reaction: string | null; removed: boolean; edited: boolean; location: [number, number] | null; unsure: boolean
 }
 export interface Chat {
-  id: number; phone: string | null; name: string; mode: 'person' | 'bot' | 'ai'; ai_ready: boolean; suggested: Suggested | null; unread: number; last_in_at: string | null; opted_out_at: string | null; marketing_stopped_at: string | null; assignee_id: number | null
+  id: number; phone: string | null; name: string; first_name: string; mode: 'person' | 'bot' | 'ai'; ai_ready: boolean; suggested: Suggested | null; unread: number; last_in_at: string | null; opted_out_at: string | null; marketing_stopped_at: string | null; assignee_id: number | null
   lead: { id: number; number: number; name: string; open: boolean } | null; blocked: string | null; messages: Message[]; more: boolean
 }
 export interface Reply { id: number; title: string; body: string }
-export interface Slot { key: string; name: string; part: string; label: string; example: string | null }
+export interface Slot { key: string; name: string; part: string; label: string; says: string; example: string | null }
 export interface Template {
   id: number; name: string; alias: string | null; language: string; category: string; status: string; reason: string | null; text: string; buttons: string[]; slots: Slot[]
   map: Record<string, { field?: string | null; fallback?: string | null }>; problem: string | null; header: string | null; header_name: string | null; values?: Record<string, string>
@@ -43,7 +43,7 @@ export function usePulse(pulse: number, only: string[]) {
 }
 
 /** The template with its variables filled in. Empty ones show their name. */
-export const fillText = (t: Pick<Template, 'text' | 'slots'>, values: Record<string, string> = {}) => t.text.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key] || (t.slots.find(s => s.key === key)?.label ? `[${t.slots.find(s => s.key === key)!.label}]` : all))
+export const fillText = (t: Pick<Template, 'text' | 'slots'>, values: Record<string, string> = {}) => t.text.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key] || (t.slots.find(s => s.key === key)?.says ? `[${t.slots.find(s => s.key === key)!.says}]` : all))
 
 const LINK = /(https?:\/\/[^\s<]+[^\s<.,)!?])/
 const Linked = ({ text }: { text: string }) => <>{text.split(LINK).map((x, i) => (i % 2 ? <a key={i} href={x} target="_blank" rel="noopener noreferrer" className="underline break-all">{x}</a> : <Fragment key={i}>{x}</Fragment>))}</>
@@ -100,7 +100,7 @@ export function TemplateForm({ chat, lead, onClose }: { chat?: number; lead?: nu
         {error && <Note tone="bad">{error}</Note>}
         {!list ? <p className="text-muted">Loading</p> : !list.length ? !error && <Note tone="warn">There is no approved template yet. A manager can get them from Meta under Campaigns, Templates.</Note> : t && <>
           <Field label="Template"><Select value={id} onChange={e => pick(list.find(x => x.id === +e.target.value))}>{list.map(x => <option key={x.id} value={x.id}>{x.alias ?? x.name} ({x.language})</option>)}</Select></Field>
-          {t.slots.map(s => <Field key={s.key} label={s.label} hint={!values[s.key] && s.example ? `For example: ${s.example}` : undefined}><Input value={values[s.key] ?? ''} onChange={e => setValues({ ...values, [s.key]: e.target.value })} /></Field>)}
+          {t.slots.map(s => <Field key={s.key} label={s.says} hint={!values[s.key] && s.example ? `For example: ${s.example}` : undefined}><Input value={values[s.key] ?? ''} onChange={e => setValues({ ...values, [s.key]: e.target.value })} /></Field>)}
           <div><p className="label">The customer sees</p><div className="mt-1 rounded-xl bg-accent-soft px-3 py-2">{t.header && <p className="mb-1 text-sm text-muted">{t.header_name}</p>}<p className="break-words whitespace-pre-line">{fillText(t, values)}</p>{t.buttons.length > 0 && <p className="mt-1.5 flex flex-wrap gap-1.5">{t.buttons.map(b => <span key={b} className="rounded-md border border-line bg-surface px-2 py-0.5 text-sm">{b}</span>)}</p>}</div></div>
           {t.category === 'MARKETING' && <p className="text-sm text-muted">This is an offer. Meta charges more for offers, and customers can stop them.</p>}
         </>}
@@ -140,6 +140,8 @@ export function Conversation({ chat, replies, className }: { chat: Chat; replies
   const messages = useMemo(() => { const now = new Set(chat.messages.map(m => m.id)); return [...older.filter(m => !now.has(m.id)), ...chat.messages] }, [older, chat.messages])
   const last = messages[messages.length - 1]?.id
   useLayoutEffect(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight }, [last])
+  // A suggested reply or a taller text box takes space away; the newest message stays in view.
+  useEffect(() => { const o = new ResizeObserver(() => { if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight }); o.observe(box.current!); return () => o.disconnect() }, [])
   // The 24 hours can end while the page is open.
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 30000); return () => clearInterval(t) }, [])
   useEffect(() => {
@@ -166,7 +168,7 @@ export function Conversation({ chat, replies, className }: { chat: Chat; replies
     stick.current = true
     router.post(`/inbox/${chat.id}/messages`, { body: text, file }, { ...opt, forceFormData: !!file, onStart: () => { setBusy(true); setError('') }, onFinish: () => setBusy(false), onSuccess: () => { setText(''); setFile(null) }, onError: e => setError(Object.values(e)[0]) })
   }
-  const insert = (body: string) => { const first = chat.name.startsWith('+') || !chat.phone && chat.name === 'Hidden number' ? '' : chat.name.split(' ')[0]; setText(t => (t ? `${t} ` : '') + body.replaceAll('{name}', first)); setOpen(null); setTimeout(() => area.current?.focus(), 50) }
+  const insert = (body: string) => { setText(t => (t ? `${t} ` : '') + body.replaceAll('{name}', chat.first_name)); setOpen(null); setTimeout(() => area.current?.focus(), 50) }
   let day = ''
   return (
     <div className={cx('flex min-h-0 flex-col', className)}>
@@ -185,7 +187,7 @@ export function Conversation({ chat, replies, className }: { chat: Chat; replies
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 flex-1 basis-56 text-sm text-muted">{chat.last_in_at ? 'The customer last wrote more than 24 hours ago.' : 'The customer has not written yet.'} WhatsApp allows only an approved template now.</p><button className="btn-primary" onClick={() => setOpen('template')}><MessageSquareText size={17} aria-hidden /> Send a template</button></div>
         ) : (
           <form onSubmit={e => { e.preventDefault(); send() }}>
-            {file && <p className="mb-2 flex w-fit max-w-full items-center gap-2 rounded-lg bg-soft py-1 pr-1 pl-3 text-sm"><span className="truncate">{file.name}</span><button type="button" className="btn-icon !size-8" aria-label="Remove file" onClick={() => setFile(null)}><X size={16} /></button></p>}
+            {file && <p className="mb-2 flex w-fit max-w-full items-center gap-2 rounded-lg bg-soft py-1 pr-1 pl-3 text-sm"><span className="truncate">{file.name}</span><button type="button" className="btn-icon !size-8" aria-label="Remove file" onClick={() => { setFile(null); setError('') }}><X size={16} /></button></p>}
             <div className="flex items-end gap-2">
               <textarea ref={area} aria-label="Message" placeholder={file ? 'Text with the file' : 'Write a message'} rows={Math.min(6, Math.max(1, text.split('\n').length, Math.ceil(text.length / 60)))} value={text} maxLength={4096} onChange={e => setText(e.target.value)}
                 onPaste={e => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); setFile(f) } }}

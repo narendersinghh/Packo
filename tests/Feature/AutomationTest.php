@@ -233,6 +233,9 @@ class AutomationTest extends TestCase
         $this->on($other)->get("/automations/{$mine->id}")->assertNotFound();
         $this->on($this->admin);
         $lost = Stage::where('kind', 'lost')->value('id');
+        // An unknown word would reach the customer as it stands.
+        $this->post('/automations', [...$good, 'steps' => [['do' => 'email', 'subject' => 'Hi {name}', 'body' => 'From {from_city}'], ['do' => 'whatsapp', 'template' => 'x', 'values' => ['{name}', '{drop}']]]])
+            ->assertSessionHasErrors(['steps.0.body', 'steps.1.values.1'])->assertSessionDoesntHaveErrors(['steps.0.subject', 'steps.1.values.0']);
         foreach (['settings.days' => ['settings' => []], 'steps' => ['steps' => [self::WAIT]], 'steps.0.user' => ['steps' => [['user' => $other->id] + $this->task()]], 'steps.0.stage_id' => ['steps' => [['do' => 'stage', 'stage_id' => $foreign]]],
             'steps.0.lost_reason_id' => ['steps' => [['do' => 'stage', 'stage_id' => $lost]]], 'conditions.0.op' => ['conditions' => [['field' => 'rating', 'op' => 'is', 'value' => 1]]], 'conditions.0.field' => ['conditions' => [['field' => 'company_id', 'op' => 'is', 'value' => 1]]]] as $error => $bad) {
             $this->post('/automations', [...$good, ...$bad])->assertSessionHasErrors($error);

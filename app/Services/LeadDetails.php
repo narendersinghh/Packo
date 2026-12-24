@@ -172,7 +172,7 @@ class LeadDetails
                 }
                 $lead->update($change);
             }
-            $list = fn (array $v) => implode("\n", array_map(fn ($f) => self::FIELDS[$f].': '.self::show($v[$f]), array_keys($v)));
+            $list = fn (array $v) => implode("\n", array_map(fn ($f) => self::line($f, $v[$f]), array_keys($v)));
             if ($saved) {
                 $lead->log('system', "{$who} filled in from WhatsApp:\n".$list($saved));
             }
@@ -190,6 +190,12 @@ class LeadDetails
     private static function same(mixed $a, mixed $b): bool
     {
         return $a !== null && $b !== null && mb_strtolower(trim(self::show($a))) === mb_strtolower(trim(self::show($b)));
+    }
+
+    /** For people to read: "Move date: 20 Jan 2027". */
+    public static function line(string $field, mixed $v): string
+    {
+        return self::FIELDS[$field].': '.($field === 'move_date' ? Carbon::parse($v)->format('j M Y') : self::show($v));
     }
 
     public static function show(mixed $v): string

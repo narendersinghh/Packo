@@ -14,11 +14,14 @@
     <section id="whatsapp" class="card space-y-3 p-4">
         <h2 class="font-semibold">The customer's WhatsApp</h2>
         <p class="text-muted">Write as a customer. Your team answers in the <a class="link" href="/inbox">Inbox</a>. A number that ends with 0000 acts as someone without WhatsApp.</p>
-        <div class="max-h-96 space-y-2 overflow-y-auto rounded-lg bg-soft p-3">
+        {{-- Newest first in the page and turned around on screen, so the box opens at the newest message. --}}
+        <div class="flex max-h-96 flex-col-reverse gap-2 overflow-y-auto rounded-lg bg-soft p-3">
             @forelse ($messages as $m)
             @php($mine = $m->direction === 'in')
-            <div class="max-w-md rounded-lg p-2 {{ $mine ? 'ml-auto bg-good-soft' : 'bg-surface' }}"><p class="whitespace-pre-line">{{ $m->summary() }}</p>
-                @foreach ($mine ? [] : ($m->meta['reply'] ?? []) as $b)
+            <div class="max-w-md rounded-lg p-2 {{ $mine ? 'ml-auto bg-good-soft' : 'mr-auto bg-surface' }}">
+                @if ($m->media_path)<p><a class="link" href="/inbox/media/{{ $m->id }}">{{ $m->media_name ?? 'File' }}</a></p>@endif
+                <p class="break-words whitespace-pre-line">{!! preg_replace('~https?://[^\s<]+~', '<a class="link" href="$0">$0</a>', e($m->body ?? ($m->media_path ? '' : $m->summary()))) !!}</p>
+                @foreach ($mine ? [] : ($m->meta['reply'] ?? array_map(fn ($t) => ['id' => 'template', 'title' => $t], $m->type === 'template' ? $m->meta['buttons'] ?? [] : [])) as $b)
                 <form method="post" action="/practice/whatsapp" class="mt-1 inline-block">@csrf<input type="hidden" name="phone" value="{{ $phone }}"><input type="hidden" name="name" value="{{ $name }}"><button class="btn" name="button" value="{{ $b['id'] }}|{{ $b['title'] }}">{{ $b['title'] }}</button></form>
                 @endforeach
                 <p class="text-xs text-muted">{{ $m->created_at->format('g:i a') }}{{ $mine ? '' : ', '.$m->status }}</p></div>
@@ -28,7 +31,7 @@
             <label class="label">Customer's name <input class="input" name="name" value="{{ $name }}" required></label>
             <label class="label">Phone number <input class="input" name="phone" value="{{ $phone }}" inputmode="numeric" required></label>
             <label class="label sm:col-span-2">Message <textarea class="input" name="text" rows="2" placeholder="I want to move from Delhi to Pune"></textarea></label>
-            <div class="flex flex-wrap gap-2 sm:col-span-2"><button class="btn-primary">Send</button><button class="btn" name="photo" value="1">Send a photo</button><a class="btn" href="/practice?phone={{ $phone }}#whatsapp">Look for answers</a></div>
+            <div class="flex flex-wrap gap-2 sm:col-span-2"><button class="btn-primary">Send</button><button class="btn" name="photo" value="1">Send a photo</button><a class="btn" href="/practice?phone={{ $phone }}&at={{ time() }}#whatsapp">Look for answers</a></div>
         </form>
     </section>
     <section id="leads" class="card space-y-3 p-4">

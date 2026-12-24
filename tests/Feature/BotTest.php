@@ -147,8 +147,8 @@ class BotTest extends TestCase
         $q = fn (string $id, ?string $next) => ['id' => $id, 'type' => 'question', 'text' => 'x', 'buttons' => [], 'next' => $next];
         $end = ['id' => 's9', 'type' => 'end'];
         $this->assertSame([], BotFlow::problems($this->steps()));
-        $this->assertStringContainsString('Step 1: choose where', $text([$m('s1', null)]));
-        $this->assertStringContainsString('Step 1: choose where', $text([$m('s1', 'gone')]));
+        $this->assertStringContainsString('Step 1: choose the step', $text([$m('s1', null)]));
+        $this->assertStringContainsString('Step 1: choose the step', $text([$m('s1', 'gone')]));
         $this->assertStringContainsString('circle without waiting', $text([$m('s1', 's2'), ['id' => 's2', 'type' => 'wait', 'minutes' => 5, 'next' => 's1']]));
         $this->assertStringContainsString('never leave', $text([$q('s1', 's2'), $m('s2', 's1')]));
         $this->assertStringContainsString('never used', $text([$m('s1', 's9'), $end, $m('s3', 's9')]));
@@ -203,6 +203,18 @@ class BotTest extends TestCase
         // A circle ends the test instead of running forever.
         $this->postJson('/bots/test', ['steps' => [['id' => 's1', 'type' => 'tag', 'tag' => 'x', 'next' => 's1']]])->assertOk()->assertJson(['over' => true]);
         $this->postJson('/bots/check', ['steps' => [['id' => 's1', 'type' => 'tag', 'tag' => 'x', 'next' => 's1']]])->assertOk()->assertJsonPath('0.step', 's1');
+    }
+
+    public function test_the_check_keeps_up_while_a_step_is_still_empty(): void
+    {
+        // One empty text used to stop the check, so the page kept showing problems that were already solved.
+        $steps = [['id' => 's1', 'type' => 'branch', 'field' => 'answer', 'test' => 'is', 'value' => null, 'yes' => 's2', 'no' => 's3'], ['id' => 's2', 'type' => 'message', 'text' => null, 'next' => null], ['id' => 's3', 'type' => 'end', 'text' => null]];
+        $this->assertSame(['Step 1: write the value to look for.', 'Step 2: write the text.', 'Step 2: choose the step for "Then". The chat would stop here.'],
+            array_column($this->postJson('/bots/check', ['steps' => $steps])->assertOk()->json(), 'text'));
+        $steps[1] = ['id' => 's2', 'type' => 'question', 'text' => 'x', 'buttons' => [['label' => 'A', 'next' => 's3'], ['label' => null, 'next' => null]]];
+        $this->assertSame(['Step 1: write the value to look for.', 'Step 2: every button needs a word on it.', 'Step 2: choose the step for "Button 2". The chat would stop here.'],
+            array_column($this->postJson('/bots/check', ['steps' => $steps])->assertOk()->json(), 'text'));
+        $this->postJson('/bots/check', ['steps' => 'x'])->assertStatus(422);
     }
 
     public function test_assigning_in_turn_keeps_an_owner_who_is_already_there(): void

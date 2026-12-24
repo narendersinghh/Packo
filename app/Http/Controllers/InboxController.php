@@ -98,9 +98,10 @@ class InboxController extends Controller
         return [
             ...$chat->only('id', 'phone', 'mode', 'unread', 'last_in_at', 'opted_out_at', 'marketing_stopped_at', 'assignee_id'),
             'name' => $lead?->name ?? $chat->name ?? ($chat->phone ? '+'.$chat->phone : 'Hidden number'),
+            'first_name' => WaTemplate::firstName($lead?->name ?? $chat->name),
             'lead' => $lead ? [...$lead->only('id', 'number', 'name', 'stage_id', 'owner_id'), 'open' => $user->seesAll() || $lead->owner_id === $user->id] : null,
-            'blocked' => WhatsApp::blocked($chat, $lead),
-            'ai_ready' => $chat->mode === 'person' && $lead && self::aiReady(), 'suggested' => $chat->mode === 'ai' ? self::suggested($chat) : null,
+            'blocked' => $blocked = WhatsApp::blocked($chat, $lead),
+            'ai_ready' => $chat->mode === 'person' && $lead && ! $blocked && self::aiReady(), 'suggested' => $chat->mode === 'ai' ? self::suggested($chat) : null,
             ...self::messages($chat),
         ];
     }
@@ -212,13 +213,13 @@ class InboxController extends Controller
         return back();
     }
 
-    /** Templates that can be sent now, already filled in for this lead. */
+    /** Templates that can be sent now, already filled in for this lead. Offers come last: the first one is chosen when the form opens. */
     public function templates(Request $request): JsonResponse
     {
         $data = $request->validate(['lead' => 'nullable|integer', 'chat' => 'nullable|integer']);
         $lead = isset($data['chat']) ? $this->mine(WaChat::findOrFail($data['chat']))->lead : (isset($data['lead']) ? $this->allow(Lead::findOrFail($data['lead'])) : null);
 
-        return response()->json(WaTemplate::where('status', 'APPROVED')->orderBy('alias')->orderBy('name')->get()->filter(fn (WaTemplate $t) => $t->problem() === null)->values()
+        return response()->json(WaTemplate::where('status', 'APPROVED')->orderByRaw("category = 'MARKETING'")->orderBy('alias')->orderBy('name')->get()->filter(fn (WaTemplate $t) => $t->problem() === null)->values()
             ->map(fn (WaTemplate $t) => [...$t->toScreen(), 'values' => (object) $t->values($lead)['values']]));
     }
 
@@ -300,7 +301,7 @@ class InboxController extends Controller
     public function saveReply(Request $request): RedirectResponse
     {
         $id = $request->integer('id') ?: null;
-        $data = $request->validate(['title' => ['required', 'string', 'max:60', Rule::unique('wa_replies')->where('company_id', app(Tenant::class)->id())->ignore($id)], 'body' => 'required|string|max:4096']);
+        $data = $request->validate(['title' => ['required', 'string', 'max:60', Rule::unique('wa_replies')->where('company_id', app(Tenant::class)->id())->ignore($id)], 'body' => 'required|string|max:4096'], [], ['title' => 'name', 'body' => 'text']);
         $id ? WaReply::findOrFail($id)->update($data) : WaReply::create($data);
 
         return back()->with('success', 'Ready answer saved.');

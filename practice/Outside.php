@@ -141,7 +141,7 @@ class Outside
         if (preg_match('/(note|remind|task|follow).*?lead\D{0,3}(\d+)/i', $q, $m)) {
             $note = strtolower($m[1]) === 'note';
 
-            return ['propose_action', ['lead_id' => (int) $m[2], 'action' => $note ? 'note' : 'task', 'text' => 'Practice: '.Str::limit(trim(Str::afterLast($q, "\n")), 80), 'when' => $note ? null : now()->addDay()->format('Y-m-d').' 11:00']];
+            return ['propose_action', ['lead_id' => \App\Models\Lead::where('number', $m[2])->value('id') ?? (int) $m[2], 'action' => $note ? 'note' : 'task', 'text' => 'Practice: '.Str::limit(trim(Str::afterLast($q, "\n")), 80), 'when' => $note ? null : now()->addDay()->format('Y-m-d').' 11:00']];
         }
 
         return match (true) {
@@ -169,6 +169,10 @@ class Outside
 
             return '- '.(isset($x['link']) ? "[{$name}]({$x['link']})" : $name).(isset($x['amount']) ? ", {$x['amount']}" : '').(isset($x['status']) ? ", {$x['status']}" : '');
         }, array_slice($rows, 0, 6));
+
+        if (! $rows) {
+            return 'I found nothing for this.';
+        }
 
         return 'I found '.($d['total_found'] ?? count($rows)).(isset($d['total_amount']) ? " with a total of {$d['total_amount']}" : '').". The first ones:\n\n".implode("\n", $lines);
     }

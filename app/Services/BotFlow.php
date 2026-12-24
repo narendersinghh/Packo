@@ -28,9 +28,9 @@ class BotFlow
     {
         return match ($step['type']) {
             'person', 'end' => [],
-            'branch' => ['when yes' => $step['yes'] ?? null, 'when no' => $step['no'] ?? null],
-            'question' => ! empty($step['buttons']) ? array_combine(array_map(fn ($i, $b) => 'button '.($i + 1).' ('.($b['label'] ?? '').')', array_keys($step['buttons']), $step['buttons']), array_map(fn ($b) => $b['next'] ?? null, $step['buttons'])) : ['next step' => $step['next'] ?? null],
-            default => ['next step' => $step['next'] ?? null],
+            'branch' => ['When it is true' => $step['yes'] ?? null, 'When it is not' => $step['no'] ?? null],
+            'question' => ! empty($step['buttons']) ? array_combine(array_map(fn ($i, $b) => 'Button '.($i + 1), array_keys($step['buttons']), $step['buttons']), array_map(fn ($b) => $b['next'] ?? null, $step['buttons'])) : ['Then' => $step['next'] ?? null],
+            default => ['Then' => $step['next'] ?? null],
         };
     }
 
@@ -44,12 +44,20 @@ class BotFlow
         $place = array_flip(array_column($steps, 'id'));
         $say = fn (string $id, string $text) => ['step' => $id, 'text' => 'Step '.($place[$id] + 1).': '.$text];
         $out = [];
-        $next = [];
+        $next = $open = [];
         foreach ($steps as $s) {
             $id = $s['id'];
             $next[$id] = [];
+            if ($missing = self::missing($s)) {
+                $out[] = $say($id, $missing);
+            }
             foreach (self::links($s) as $name => $to) {
-                isset($by[$to ?? '']) ? $next[$id][] = $to : $out[] = $say($id, "choose where \"{$name}\" goes. The chat would stop here.");
+                if (isset($by[$to ?? ''])) {
+                    $next[$id][] = $to;
+                } else {
+                    $out[] = $say($id, "choose the step for \"{$name}\". The chat would stop here.");
+                    $open[] = $id;
+                }
             }
         }
         // Which steps can be reached from the start.
@@ -65,14 +73,14 @@ class BotFlow
         if ($rounds) {
             $out[] = $say(reset($rounds), 'goes round in a circle without waiting for an answer: steps '.implode(', ', array_map(fn ($id) => $place[$id] + 1, $rounds)).'. Put a question in the circle or lead one step out of it.');
         }
-        // From every step there must be some way to an end or a person.
+        // From every step there must be some way to an end or a person. A link that is still open was already named above.
         $back = array_fill_keys(array_keys($next), []);
         foreach ($next as $from => $tos) {
             foreach ($tos as $to) {
                 $back[$to][] = $from;
             }
         }
-        $leaves = self::reach(array_values(array_filter(array_keys($next), fn ($id) => in_array($by[$id]['type'], ['person', 'end'], true))), $back);
+        $leaves = self::reach([...$open, ...array_filter(array_keys($next), fn ($id) => in_array($by[$id]['type'], ['person', 'end'], true))], $back);
         foreach (array_keys($seen) as $id) {
             if (! isset($leaves[$id]) && $next[$id] && ! in_array($id, $rounds, true)) {
                 $out[] = $say($id, 'has no way to an end or to a person. The customer could never leave the bot.');
@@ -81,6 +89,23 @@ class BotFlow
         }
 
         return $out;
+    }
+
+    /** What still has to be filled in on this step. */
+    private static function missing(array $s): ?string
+    {
+        $empty = fn ($v) => trim((string) $v) === '';
+        $labels = array_map(fn ($b) => mb_strtolower(trim((string) ($b['label'] ?? ''))), $s['buttons'] ?? []);
+
+        return match (true) {
+            in_array($s['type'], ['message', 'question'], true) && $empty($s['text'] ?? '') => 'write the text.',
+            $s['type'] === 'question' && in_array('', $labels, true) => 'every button needs a word on it.',
+            $s['type'] === 'question' && count($labels) !== count(array_unique($labels)) => 'two buttons have the same word.',
+            $s['type'] === 'tag' && $empty($s['tag'] ?? '') => 'write the tag.',
+            $s['type'] === 'wait' && ! ($s['minutes'] ?? 0) => 'enter the minutes.',
+            $s['type'] === 'branch' && in_array($s['test'] ?? '', ['is', 'contains'], true) && $empty($s['value'] ?? '') => 'write the value to look for.',
+            default => null,
+        };
     }
 
     private static function reach(array $from, array $next): array

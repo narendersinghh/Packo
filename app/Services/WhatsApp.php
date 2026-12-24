@@ -219,6 +219,10 @@ class WhatsApp
         if ($code === 131050) {
             WaChat::whereKey($m->chat_id)->whereNull('marketing_stopped_at')->update(['marketing_stopped_at' => now()]);
         }
+        // The customer waits for an answer that never came, so the bot or AI stops and a person hears about it.
+        if (in_array($m->sender, ['bot', 'ai'], true) && ($chat = WaChat::find($m->chat_id)) && $chat->mode !== 'person') {
+            Handover::to($chat, 'failed');
+        }
         $account = in_array($code, WhatsAppApi::ACCOUNT, true);
         if ($account) {
             Connection::for('whats-app')?->failed($e->getMessage());
