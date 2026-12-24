@@ -3,9 +3,9 @@ import { FileText, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cx, date, money, plain, today, useShared } from '../../lib'
 import { PaymentForm } from '../../parts/forms'
-import { PAY_TONE } from '../../parts/tones'
+import { PAY_TONE, PAY_WORD } from '../../parts/tones'
 import { jobSlots, Panels } from '../../slots'
-import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Tabs } from '../../ui'
+import { Area, Badge, Card, Confirm, Empty, Field, Input, Modal, Money, Note, Page, Select, Strip, Tabs } from '../../ui'
 
 const TABS: [string, string][] = [['plan', 'Plan and crew'], ['goods', 'Goods and papers'], ['delivery', 'Delivery'], ['costs', 'Costs']]
 const FLOW = ['booked', 'packing', 'loaded', 'in_transit', 'delivered', 'closed']
@@ -68,7 +68,7 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
     <Page back={{ href: '/jobs', label: 'Jobs' }} title={`Job ${job.number}`} note={<><Link className="link" href={`/leads/${lead.id}`}>{lead.name}</Link>, {lead.phone}</>} actions={<>
       {user.manage && !['closed', 'cancelled'].includes(job.status) && <button className="btn" onClick={() => setOpen('cancel')}>Cancel job</button>}{next && <button className="btn-primary" onClick={() => setStatus(next)}>Mark as {plain(next).toLowerCase()}</button>}</>}>
       <Head title={`Job ${job.number}`} />
-      {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled.</Note> : <ol className="mb-4 flex gap-1 overflow-x-auto" aria-label="Progress">{FLOW.map((s, i) => <li key={s} className="flex-1"><button aria-current={i === at ? 'step' : undefined} onClick={() => i !== at && setStatus(s)} className={cx('min-h-10 w-full rounded-lg px-3 text-sm font-semibold whitespace-nowrap', i <= at ? 'bg-brand text-brand-ink' : 'border border-line bg-surface hover:bg-soft')}>{plain(s)}</button></li>)}</ol>}
+      {job.status === 'cancelled' ? <Note tone="bad" className="mb-4">This job is cancelled.</Note> : <Strip as="ol" className="mb-4 gap-1" aria-label="Progress">{FLOW.map((s, i) => <li key={s} className="flex-1"><button aria-current={i === at ? 'step' : undefined} onClick={() => i !== at && setStatus(s)} className={cx('min-h-10 w-full rounded-lg px-3 text-sm font-semibold whitespace-nowrap', i <= at ? 'bg-brand text-brand-ink' : 'border border-line bg-surface hover:bg-soft')}>{plain(s)}</button></li>)}</Strip>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
           <Tabs label="Sections" value={tab} onChange={pick} items={TABS.filter(([k]) => k !== 'costs' || jobSlots.some(x => x.tab?.[0] === k && extras[x.name] != null))} />
@@ -86,7 +86,7 @@ export default function Show({ job, lead, surveyItems, invoices, received, unall
         <aside className="space-y-4">
           <Card title="Money"><dl className="space-y-1.5"><div className="flex justify-between"><dt>Quoted</dt><dd className="num">{job.quotation ? <Link className="link" href={`/quotations/${job.quotation.id}`}>{money(job.quotation.total_paise)}</Link> : 'No quotation'}</dd></div>{job.quotation?.advance_paise > 0 && <div className="flex justify-between"><dt>Advance asked</dt><dd className="num">{money(job.quotation.advance_paise)}</dd></div>}<div className="flex justify-between font-semibold"><dt>Received</dt><dd className="num">{money(received)}</dd></div></dl>
             <div className="mt-4 grid gap-2"><button className="btn" onClick={() => setOpen('pay')}>Record advance</button><button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}>Make invoice</button></div></Card>
-          {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{plain(i.pay_status)}</Badge></span></span></Link></li>)}</ul></Card>}
+          {invoices.length > 0 && <Card title="Invoices" flush><ul className="divide-y divide-line">{invoices.map((i: any) => <li key={i.id}><Link className="flex justify-between gap-2 px-4 py-2.5 hover:bg-soft" href={`/invoices/${i.id}`}><span className="link">{i.number ?? 'Draft'}</span><span className="text-right"><span className="num">{money(i.total_paise)}</span><span className="block"><Badge tone={PAY_TONE[i.pay_status]}>{PAY_WORD[i.pay_status]}</Badge></span></span></Link></li>)}</ul></Card>}
           <Panels slots={jobSlots.filter(x => !x.tab)} extras={extras} record={job} />
         </aside>
       </div>

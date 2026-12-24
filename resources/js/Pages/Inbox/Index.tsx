@@ -64,6 +64,7 @@ export default function Inbox({ chats, chat, filters, unread, connected, pulse, 
   return (
     <div className="flex h-[calc(100dvh-57px)] min-h-96">
       <Head title={unread ? `(${unread}) Inbox` : 'Inbox'} />
+      {chat && <h1 className="sr-only lg:hidden">Inbox</h1>}
       <section aria-label="Chats" className={cx('flex w-full min-w-0 flex-col border-r border-line bg-surface lg:w-88 lg:shrink-0', chat && 'max-lg:hidden')}>
         <div className="shrink-0 space-y-2 border-b border-line p-3">
           <div className="flex items-center justify-between"><h1 className="text-xl font-bold">Inbox</h1><span className="flex"><Link href="/replies" className="btn-icon" aria-label="Replies the AI suggests" title="Replies the AI suggests"><Sparkles size={19} /></Link><Link href="/inbox/report" className="btn-icon" aria-label="WhatsApp report" title="WhatsApp report"><BarChart3 size={19} /></Link></span></div>

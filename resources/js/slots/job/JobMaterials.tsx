@@ -1,8 +1,8 @@
-import { useForm } from '@inertiajs/react'
+import { Link, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import { money, today } from '../../lib'
 import { firstError, FormModal, onceKey } from '../../parts/operations'
-import { Badge, Card, Empty, Field, Input } from '../../ui'
+import { Badge, Card, Empty, Field, Input, Note } from '../../ui'
 
 export const tab: [string, string] = ['goods', 'Goods and papers']
 export const order = 30
@@ -14,7 +14,8 @@ function MoveForm({ job, kind, items, onClose }: { job: any; kind: 'issue' | 're
   const f = useForm<Record<string, any>>({ kind, entry_date: today(), request_key: onceKey(), lines: [] })
   const save = () => { f.transform(d => ({ ...d, lines: Object.entries(qty).filter(([, q]) => +q > 0).map(([id, q]) => ({ item_id: +id, qty: +q })) })); f.post(`/jobs/${job.id}/materials`, { preserveScroll: true, onSuccess: onClose }) }
   return (
-    <FormModal title={kind === 'issue' ? 'Take material for this job' : 'Bring material back'} label={kind === 'issue' ? 'Take' : 'Bring back'} onClose={onClose} busy={f.processing} error={firstError(f.errors)} onSave={save}>
+    <FormModal title={kind === 'issue' ? 'Take material for this job' : 'Bring material back'} label={kind === 'issue' ? 'Take' : 'Bring back'} onClose={onClose} busy={f.processing || !items.length} error={firstError(f.errors)} onSave={save}>
+      {!items.length && <Note tone="warn" className="sm:col-span-2">Nothing is in stock. Record a purchase on the <Link className="font-semibold underline" href="/materials">Materials</Link> page first.</Note>}
       <Field label="Date" className="sm:col-span-2"><Input type="date" max={today()} value={f.data.entry_date} onChange={e => f.setData('entry_date', e.target.value)} /></Field>
       <ul className="divide-y divide-line sm:col-span-2">{items.map(i => <li key={i.id} className="flex items-center justify-between gap-3 py-1.5"><span>{i.name}<span className="block text-sm text-muted">{kind === 'issue' ? `${i.stock_qty} ${i.unit} in the store` : `${i.used} ${i.unit} with this job`}</span></span><Input aria-label={`Quantity of ${i.name}`} inputMode="decimal" className="num mt-0! w-24! text-right" value={qty[i.id] ?? ''} onChange={e => setQty({ ...qty, [i.id]: e.target.value.replace(/[^\d.]/g, '') })} /></li>)}</ul>
     </FormModal>

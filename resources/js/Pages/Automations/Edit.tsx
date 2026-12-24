@@ -62,10 +62,10 @@ export default function Edit({ automation, triggers, timed, words, jobStatuses, 
   }
 
   return (
-    <Page title={id ? d.name || 'Automation' : 'New automation'} back={{ href: '/automations', label: 'Automations' }} actions={<>{id && <button className="btn" onClick={() => setDeleting(true)}><Trash2 size={16} aria-hidden /> Delete</button>}<button className="btn-primary" disabled={f.processing} onClick={save}>Save</button></>}>
+    <Page narrow title={id ? d.name || 'Automation' : 'New automation'} back={{ href: '/automations', label: 'Automations' }} actions={<>{id && <button className="btn" onClick={() => setDeleting(true)}><Trash2 size={16} aria-hidden /> Delete</button>}<button className="btn-primary" disabled={f.processing} onClick={save}>Save</button></>}>
       <Head title={id ? 'Edit automation' : 'New automation'} />
       <datalist id="templates">{templates.map(t => <option key={t} value={t} />)}</datalist>
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="space-y-4">
         {Object.keys(errors).length > 0 && <Note tone="bad"><span role="alert">{errors.steps ?? 'Something is missing. Look for the red text below.'}</span></Note>}
         <Card><div className="grid gap-3 sm:grid-cols-2"><Field label="Name" className="sm:col-span-2" error={errors.name}><Input value={d.name} onChange={e => f.setData('name', e.target.value)} placeholder="For example: Follow up after a quotation" /></Field></div>
           <Check className="mt-2" label="Switched on" checked={d.active} onChange={e => f.setData('active', e.target.checked)} /><p className="text-sm text-muted">It works only for things that happen after you switch it on.</p></Card>

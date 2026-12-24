@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { compact, cx, date, inputTime, minutes, MODES, money, plain, shade, shortDate, telLink, useShared, waLink, when, type Lead } from '../../lib'
 import { CallForm, Due, LostReason, PaymentForm, TaskForm, userName } from '../../parts/forms'
 import LeadForm from '../../parts/LeadForm'
-import { PAY_TONE, QUOTE_TONE } from '../../parts/tones'
+import { PAY_TONE, PAY_WORD, QUOTE_TONE } from '../../parts/tones'
 import { leadSlots, Panels } from '../../slots'
-import { Area, Badge, Card, Check, Confirm, Empty, Input, Note, Page, Select, Stars, Tabs } from '../../ui'
+import { Area, Badge, Card, Check, Confirm, Empty, Input, Note, Page, Select, Stars, Strip, Tabs } from '../../ui'
 
 const TABS = ['activity', 'details', 'quotes', 'billing', 'tasks', 'files']
 const extraTabs = [...new Map(leadSlots.filter(x => x.tab && !TABS.includes(x.tab[0])).map(x => x.tab!))]
@@ -28,7 +28,7 @@ export default function Show(p: any) {
   const place = (end: 'pickup' | 'drop') => {
     const floor = lead[`${end}_floor`]
     return (
-      <div><h3 className="font-semibold">{end === 'pickup' ? 'Pickup' : 'Drop'}</h3>
+      <div><h2 className="font-semibold">{end === 'pickup' ? 'Pickup' : 'Drop'}</h2>
         <p>{[lead[`${end}_address`], lead[`${end}_city`], lead[`${end}_state`] && lookups.states[lead[`${end}_state`]!], lead[`${end}_pincode`]].filter(Boolean).join(', ') || <span className="text-muted">Address not known</span>}</p>
         <p className="text-sm text-muted">{[floor != null && (floor === 0 ? 'Ground floor' : `Floor ${floor}`), lead[`${end}_lift`] != null && (lead[`${end}_lift`] ? 'has lift' : 'no lift'), lead[`${end}_truck_access`] != null && (lead[`${end}_truck_access`] ? 'truck can reach' : 'truck cannot reach')].filter(Boolean).join(', ')}</p></div>
     )
@@ -40,9 +40,9 @@ export default function Show(p: any) {
       actions={<><button className="btn-primary" onClick={() => setOpen('call')}><Phone size={16} aria-hidden /> Call</button><a className="btn" href={waLink(lead.phone)} target="_blank" rel="noopener">WhatsApp</a><button className="btn" onClick={() => setOpen('edit')}><Pencil size={16} aria-hidden /> Edit</button>
         {user.manage && <button className="btn-icon" aria-label="Delete lead" title="Delete lead" onClick={() => setOpen('delete')}><Trash2 size={18} /></button>}</>}>
       <Head title={lead.name} />
-      <div className="mb-4 flex gap-1 overflow-x-auto pb-1" role="group" aria-label="Stage">
+      <Strip as="div" className="mb-4 gap-1 pb-1" role="group" aria-label="Stage">
         {lookups.stages.map(s => <button key={s.id} aria-pressed={s.id === stage.id} onClick={() => s.id !== stage.id && move(s.id)} className={cx('min-h-10 flex-1 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap', s.id === stage.id ? 'text-white' : 'border-line bg-surface hover:bg-soft')} style={s.id === stage.id ? { background: `color-mix(in srgb, ${s.color} ${shade(s.color)}%, black)`, borderColor: s.color } : undefined}>{s.name}</button>)}
-      </div>
+      </Strip>
       {stage.kind === 'lost' && lead.lost_reason && <Note tone="bad" className="mb-4">Lost: {lead.lost_reason.name}</Note>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
@@ -68,7 +68,7 @@ export default function Show(p: any) {
               {p.jobs.length ? <ul className="divide-y divide-line">{p.jobs.map((j: any) => <li key={j.id}><Link href={`/jobs/${j.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{j.number}<span className="block text-sm font-normal text-muted">{j.loading_date ? `Loading ${date(j.loading_date)}` : 'No loading date'}</span></span><Badge tone="info">{plain(j.status)}</Badge></Link></li>)}</ul> : <Empty title="Not booked yet">A job starts by itself when the quotation is accepted.</Empty>}
             </Card>
             <Card title="Invoices" actions={<button className="btn" onClick={() => router.post(`/leads/${lead.id}/invoices`)}><Plus size={16} aria-hidden /> New invoice</button>} flush>
-              {p.invoices.length ? <ul className="divide-y divide-line">{p.invoices.map((i: any) => <li key={i.id}><Link href={`/invoices/${i.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{i.number ?? 'Draft'}{i.type === 'credit_note' && ' (credit note)'}<span className="block text-sm font-normal text-muted">{date(i.issue_date)}</span></span><span className="text-right"><span className="num font-semibold">{money(i.total_paise)}</span><span className="mt-1 block"><Badge tone={PAY_TONE[i.pay_status]}>{plain(i.pay_status)}</Badge></span></span></Link></li>)}</ul> : <Empty title="No invoice yet" />}
+              {p.invoices.length ? <ul className="divide-y divide-line">{p.invoices.map((i: any) => <li key={i.id}><Link href={`/invoices/${i.id}`} className="flex justify-between gap-3 px-4 py-3 hover:bg-soft"><span className="font-medium">{i.number ?? 'Draft'}{i.type === 'credit_note' && ' (credit note)'}<span className="block text-sm font-normal text-muted">{date(i.issue_date)}</span></span><span className="text-right"><span className="num font-semibold">{money(i.total_paise)}</span><span className="mt-1 block"><Badge tone={PAY_TONE[i.pay_status]}>{PAY_WORD[i.pay_status]}</Badge></span></span></Link></li>)}</ul> : <Empty title="No invoice yet" />}
             </Card>
             <Card title="Payments" actions={<button className="btn" onClick={() => setOpen('pay')}><Plus size={16} aria-hidden /> Record advance</button>} flush>
               {p.unallocated > 0 && <p className="px-4 pb-2 text-muted">{money(p.unallocated)} is not matched to an invoice yet.</p>}

@@ -11,6 +11,8 @@ interface Problem {
 }
 
 const NOUNS: Record<string, string> = { Move: 'job', Lr: 'LR', LibraryItem: 'item list entry', Attachment: 'file', CustomField: 'custom field', TaxRule: 'tax rule', LostReason: 'lost reason', Event: 'calendar entry', Company: 'company settings' }
+/** Names that are not in the list: "EmailTemplate" is shown as "email template", "WaChat" as "WhatsApp chat". */
+const noun = (type: string) => NOUNS[type] ?? type.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^wa /, 'WhatsApp ').replace(/^ai /, 'AI ')
 const LINKS: Record<string, string> = { Lead: '/leads', Quotation: '/quotations', Move: '/jobs', Invoice: '/invoices', Survey: '/surveys' }
 Object.assign(NOUNS, { ConditionReport: 'condition report', MaterialItem: 'packing material', TripExpense: 'bill of a trip expense' })
 Object.assign(LINKS, { Vendor: '/vendors', MaterialItem: '/materials' })
@@ -33,7 +35,7 @@ function Activity({ entries, filters }: { entries: Paged<any>; filters: Filters 
     <Card flush>{entries.data.length ? <ul className="divide-y divide-line">{entries.data.map(a => {
       const changes = Object.entries<any>(a.changes ?? {}).filter(([k]) => !HIDDEN.includes(k)).slice(0, 6)
       const href = a.action !== 'deleted' && LINKS[a.subject_type]
-      return <li key={a.id} className="px-4 py-2.5"><p><span className="font-medium">{a.user?.name ?? 'Packo'}</span> {a.action} {a.subject_type && a.subject_type !== 'User' ? NOUNS[a.subject_type] ?? a.subject_type.toLowerCase() : ''} {a.summary && !(/^sign/.test(a.action) && a.subject_id === a.user_id) && (href ? <Link className="link" href={`${href}/${a.subject_id}`}>{a.summary}</Link> : <span className="font-medium">{a.summary}</span>)}</p>
+      return <li key={a.id} className="px-4 py-2.5"><p><span className="font-medium">{a.user?.name ?? 'Packo'}</span> {a.action} {a.subject_type && a.subject_type !== 'User' ? noun(a.subject_type) : ''} {a.summary && !(/^sign/.test(a.action) && a.subject_id === a.user_id) && (href ? <Link className="link" href={`${href}/${a.subject_id}`}>{a.summary}</Link> : <span className="font-medium">{a.summary}</span>)}</p>
         {changes.length > 0 && <p className="text-sm break-words">{changes.map(([k, [from, to]]) => `${plain(k.replace(/_(id|paise)$/, ''))}: ${value(k, from)} to ${value(k, to)}`).join('; ')}</p>}
         <p className="text-sm text-muted">{when(a.created_at)}{a.ip && `, ${a.ip}`}</p></li>
     })}</ul> : <Empty title="Nothing matches" />}<Pager of={entries} filters={filters} /></Card>

@@ -80,9 +80,9 @@ export default function Assistant({ messages: first, problem }: { messages: Mess
   }
   const bubble = (key: number, q: string) => <div key={key} className="ml-auto w-fit max-w-[85%] rounded-xl bg-brand-soft px-4 py-2.5 break-words whitespace-pre-line">{q}</div>
   return (
-    <Page title="Assistant" note="Ask about your leads, quotations, jobs and payments. It sees only what you can see." actions={messages.length > 0 && <button className="btn" disabled={!!asked} onClick={() => router.delete('/assistant', { onSuccess: () => setMessages([]) })}><RotateCcw size={16} aria-hidden /> Start again</button>}>
+    <Page narrow title="Assistant" note="Ask about your leads, quotations, jobs and payments. It sees only what you can see." actions={messages.length > 0 && <button className="btn" disabled={!!asked} onClick={() => router.delete('/assistant', { onSuccess: () => setMessages([]) })}><RotateCcw size={16} aria-hidden /> Start again</button>}>
       <Head title="Assistant" />
-      <div className="mx-auto max-w-3xl">
+      <div>
         <AiProblem text={problem} className="mb-4" />
         <div className="space-y-4" aria-live="polite">
           {!messages.length && !asked && !problem && <Card title="For example"><div className="grid gap-2">{EXAMPLES.map(x => <button key={x} className="btn justify-start! text-left whitespace-normal!" onClick={() => ask(x)}>{x}</button>)}</div></Card>}

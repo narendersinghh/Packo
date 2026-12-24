@@ -19,9 +19,9 @@ export default function Phones({ mine, team, consent }: { mine: any[]; team: any
       <p className="text-sm text-muted">{p.calls} calls sent. Last seen {when(p.last_seen_at) || 'never'}.</p><p className="text-sm text-muted">Agreed on {date(p.consent_at)} to <button className="link" onClick={() => setText(p.consent_version)}>text {p.consent_version}</button>{p.app_version && `, app ${p.app_version}`}</p></div>
       <button className="btn" onClick={() => setGone(p)}>Remove</button></li>))}</ul>
   return (
-    <Page title="Phone app" back={{ href: '/calls', label: 'Next call' }} note="Packo Calls reports your work calls by itself, so you do not type times and lengths.">
+    <Page narrow title="Phone app" back={{ href: '/calls', label: 'Next call' }} note="Packo Calls reports your work calls by itself, so you do not type times and lengths.">
       <Head title="Phone app" />
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className="space-y-4">
         <Card title="Your phones" flush actions={<button className="btn-primary" onClick={make}>Pair a phone</button>}>{error && <Note tone="bad" className="mx-4 mb-3">{error}</Note>}{mine.length ? list(mine, false) : <Empty title="No phone is paired">The app is for Android. It is a choice: without it, or on an iPhone, tap the result after each call.</Empty>}</Card>
         <Card title="What you agree to"><ul className="list-disc space-y-1.5 pl-5">{consent.texts[consent.version].map(t => <li key={t}>{t}</li>)}</ul></Card>
         {team && <Card title="Phones of the team" flush>{team.length ? list(team, true) : <Empty title="Nobody else has paired a phone" />}</Card>}

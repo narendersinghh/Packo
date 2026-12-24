@@ -113,10 +113,10 @@ export default function Next({ filters, counts, current, lists, today }: { filte
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const hour = Number(inputTime(new Date()).slice(11, 13))
   return (
-    <Page title="Next call" note={`Today: ${today.made} made, ${today.spoke} spoke, ${today.interested} interested`} actions={!current && <>
+    <Page narrow title="Next call" note={`Today: ${today.made} made, ${today.spoke} spoke, ${today.interested} interested`} actions={!current && <>
       <Link className="btn" href="/reports/calls"><BarChart3 size={16} aria-hidden /> Call report</Link>{user.manage && <Link className="btn" href="/calls/lists"><ListChecks size={16} aria-hidden /> Call lists</Link>}<Link className="btn" href="/calls/phones"><Smartphone size={16} aria-hidden /> Phone app</Link></>}>
       <Head title="Next call" />
-      <div className="mx-auto max-w-xl space-y-4">
+      <div className="space-y-4">
         {(hour < 9 || hour >= 21) && total > 0 && <Note tone="warn">It is early or late for a call. Many people do not like calls before 9 am or after 9 pm.</Note>}
         {current ? <Lead key={current.lead.id} card={current} filters={filters} /> : <>
           <button className="btn-primary min-h-14! w-full text-lg!" disabled={busy || !total} onClick={() => start({})}><Phone size={20} aria-hidden /> {total ? 'Start calling' : 'Nothing to call now'}</button>

@@ -30,7 +30,7 @@ export default function Tasks({ tasks, filters, counts }: { tasks: Paged<any>; f
               <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">{t.lead && <Link className="link" href={`/leads/${t.lead.id}`}>{t.lead.name}</Link>}<span>{when(t.due_at)}</span>{t.status === 'pending' && <Due at={t.due_at} />}<span>{t.type}</span>{filters.who === 'team' && <span>{t.assignee?.name}</span>}</p></div>
             {['high', 'urgent'].includes(t.priority) && t.status === 'pending' && <Badge tone="warn">{plain(t.priority)}</Badge>}
             {t.lead && <button className="btn-icon" aria-label={`Call ${t.lead.name}`} onClick={() => setCall(t.lead)}><Phone size={18} /></button>}
-          </li>))}</ul> : <Empty title={filters.show === 'late' ? 'Nothing is late' : 'No tasks here'} />}
+          </li>))}</ul> : <Empty title={filters.show === 'late' ? 'Nothing is late' : 'No tasks here'}>{filters.show === 'late' ? null : 'Add one with New task, or on the page of a lead.'}</Empty>}
         <Pager of={tasks} filters={filters} />
       </Card>
       {edit && <TaskForm task={edit.id ? edit : undefined} onClose={() => setEdit(null)} />}

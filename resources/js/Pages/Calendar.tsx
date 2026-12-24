@@ -47,7 +47,7 @@ export default function Calendar({ month, from, days, who, items }: { month: str
               return (
                 <button key={d} aria-pressed={d === picked} aria-label={`${date(d)}, ${day.length} items`} onClick={() => setPicked(d)} className={cx('min-h-16 min-w-0 border-r border-b border-line p-1 text-left align-top sm:min-h-28 [&:nth-child(7n)]:border-r-0', !d.startsWith(month) && 'bg-soft/50 text-muted', d === picked && 'outline-2 -outline-offset-2 outline-brand')}>
                   <span className={cx('num inline-grid size-7 place-items-center rounded-full text-sm', d === today() && 'bg-brand font-bold text-brand-ink')}>{+d.slice(8)}</span>
-                  <span className="hidden sm:block">{day.slice(0, 3).map((i, k) => <span key={k} className={cx('mt-0.5 block truncate rounded px-1 text-[0.8rem]', TONE[i.kind][0])}>{i.title}</span>)}{day.length > 3 && <span className="px-1 text-sm text-muted">{day.length - 3} more</span>}</span>
+                  <span className="hidden sm:block">{day.slice(0, 3).map((i, k) => <span key={k} className={cx('mt-0.5 block truncate rounded px-1 text-[0.8rem]', TONE[i.kind][0])}>{i.title.replace(/^(Follow up|Loading|Survey): /, '')}</span>)}{day.length > 3 && <span className="px-1 text-sm text-muted">{day.length - 3} more</span>}</span>
                   {day.length > 0 && <span className="num ml-1 text-sm text-brand-text sm:hidden">{day.length}</span>}
                 </button>)
             })}

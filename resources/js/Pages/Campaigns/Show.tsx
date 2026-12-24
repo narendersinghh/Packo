@@ -32,7 +32,7 @@ export default function Show({ campaign: c, message, recipients, reasons, answer
       {error && !open && <Note tone="bad" className="mb-4">{error}</Note>}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {stat('Get the message', people)}{c.started_at ? <>{stat('Delivered', (s.delivered ?? 0) + (s.read ?? 0))}{stat('Read', s.read ?? 0, 'read')}{stat('Answered', answered, 'answered')}{stat('Failed', s.failed ?? 0, 'failed')}{stat('Cost so far', cost(c.cost.actual))}</>
-          : <>{stat('Left out', s.left_out ?? 0, 'left_out')}{stat('Estimated cost', cost(c.cost.estimate))}{stat('Time needed', people ? (people <= c.per_minute ? 'About a minute' : `About ${minutes(Math.ceil(people / c.per_minute) * 60)}`) : '')}</>}
+          : <>{stat('Left out', s.left_out ?? 0, 'left_out')}{stat('Estimated cost', cost(c.cost.estimate))}{stat('Time needed', people ? (people <= c.per_minute ? 'About a minute' : `About ${minutes(Math.ceil(people / c.per_minute) * 60)}`) : 'None')}</>}
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <Card title="People" flush actions={<Select aria-label="Show" className="mt-0! w-auto!" value={filters.show ?? ''} onChange={e => go({ show: e.target.value })}><option value="">Everyone</option>{Object.entries(STATES).map(([k, [l]]) => <option key={k} value={k}>{l}{s[k] ? ` (${s[k]})` : ''}</option>)}{c.started_at && <option value="answered">Answered</option>}</Select>}>
