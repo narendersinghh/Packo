@@ -23,6 +23,8 @@ export function CallForm({ lead, onClose }: { lead: Pick<Lead, 'id' | 'name' | '
   const choice = (key: 'outcome' | 'result', items: [string, string][]) => (
     <div role="group" className="mt-1.5 flex flex-wrap gap-2">{items.map(([v, l]) => <button key={v} type="button" aria-pressed={f.data[key] === v} onClick={() => f.setData(key, v)} className={f.data[key] === v ? 'btn-primary' : 'btn'}>{l}</button>)}</div>
   )
+  const hint = f.data.outcome === 'connected' ? (f.data.result === 'interested' ? 'Leave empty for tomorrow at 11 am, or the time that is already planned.' : undefined)
+    : f.data.outcome === 'wrong_number' ? undefined : 'Leave empty, and a follow-up that is due comes back in about 3 hours.'
   return (
     <Modal title={`Call ${lead.name}`} onClose={onClose} footer={<Actions onClose={onClose} onSave={save} busy={f.processing} label="Save call" />}>
       <div className="space-y-4">
@@ -35,7 +37,7 @@ export function CallForm({ lead, onClose }: { lead: Pick<Lead, 'id' | 'name' | '
           <Field label="Direction"><Select value={f.data.direction} onChange={e => f.setData('direction', e.target.value)}><option value="outgoing">I called them</option><option value="incoming">They called me</option></Select></Field>
           {f.data.outcome === 'connected' && <Field label="Minutes" error={f.errors.duration_sec}><Input inputMode="decimal" value={min} onChange={e => setMin(e.target.value)} /></Field>}
         </div>
-        <Field label="Next follow-up" error={f.errors.next_follow_up_at}><Input type="datetime-local" value={f.data.next_follow_up_at} onChange={e => f.setData('next_follow_up_at', e.target.value)} /></Field>
+        <Field label={f.data.outcome === 'connected' && f.data.result === 'call_back' ? 'Call back at' : 'Next follow-up'} hint={hint} error={f.errors.next_follow_up_at}><Input type="datetime-local" value={f.data.next_follow_up_at} onChange={e => f.setData('next_follow_up_at', e.target.value)} /></Field>
         <div className="flex flex-wrap gap-2">{([['In 2 hours', inputTime(new Date(Date.now() + 72e5))], ['Tomorrow 11 am', plus(1)], ['In 3 days', plus(3)]] as const).map(([l, v]) => <button key={l} type="button" className="btn" onClick={() => f.setData('next_follow_up_at', v)}>{l}</button>)}</div>
         <Field label="Notes" error={f.errors.notes}><Area value={f.data.notes} onChange={e => f.setData('notes', e.target.value)} /></Field>
       </div>

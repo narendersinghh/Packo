@@ -12,6 +12,7 @@ use App\Models\Stage;
 use App\Services\Automations;
 use App\Services\Billing;
 use App\Services\CallLog;
+use App\Services\CallQueue;
 use App\Services\Leads;
 use App\Support\Slots;
 use App\Support\India;
@@ -41,7 +42,7 @@ class LeadController extends Controller
     {
         return $request->validate([
             'q' => 'nullable|string|max:100', 'stage' => 'nullable|integer', 'source' => 'nullable|integer', 'owner' => 'nullable|string|max:20',
-            'follow' => ['nullable', Rule::in(['overdue', 'today', 'week'])], 'from' => 'nullable|date', 'to' => 'nullable|date',
+            'follow' => ['nullable', Rule::in(['overdue', 'today', 'due', 'week'])], 'from' => 'nullable|date', 'to' => 'nullable|date',
             'sort' => ['nullable', Rule::in(array_keys(self::SORTS))], 'view' => ['nullable', Rule::in(['list', 'board'])], 'branch' => 'nullable|integer',
         ]);
     }
@@ -70,6 +71,7 @@ class LeadController extends Controller
         $q->when($f['follow'] ?? null, fn ($q) => $q->whereNull('closed_at'));
         match ($f['follow'] ?? null) {
             'overdue' => $q->where('next_follow_up_at', '<', now()), 'today' => $q->whereBetween('next_follow_up_at', [today(), now()->endOfDay()]),
+            'due' => $q->where('next_follow_up_at', '<=', now()->endOfDay()),
             'week' => $q->whereBetween('next_follow_up_at', [today(), now()->addDays(7)]), default => null,
         };
 
@@ -249,31 +251,43 @@ class LeadController extends Controller
         $data = $request->validate([
             'direction' => ['required', Rule::in(['outgoing', 'incoming'])], 'outcome' => ['required', Rule::in(Call::OUTCOMES)],
             'result' => ['nullable', Rule::in(Call::RESULTS)], 'duration_sec' => 'integer|between:0,36000', 'notes' => 'nullable|string|max:2000',
-            'started_at' => 'nullable|date|before_or_equal:now|'.self::MOMENT, 'next_follow_up_at' => 'nullable|date|after:now|'.self::MOMENT,
-        ]);
+            'started_at' => 'nullable|date|before_or_equal:now|'.self::MOMENT, 'next_follow_up_at' => ['nullable', Rule::requiredIf($request->input('outcome') === 'connected' && $request->input('result') === 'call_back'), 'date', 'after:now', ...explode('|', self::MOMENT)],
+        ], ['next_follow_up_at.required' => 'Choose when to call back.', 'next_follow_up_at.after' => 'Choose a time that is still to come.', 'duration_sec.between' => 'A call can last 10 hours at most.']);
         $connected = $data['outcome'] === 'connected';
-        DB::transaction(function () use ($lead, $data, $connected) {
+        $result = $connected ? ($data['result'] ?? null) : null;
+        $planned = null;
+        DB::transaction(function () use ($lead, $data, $connected, $result, &$planned) {
             CallLog::typed($lead, [
                 'user_id' => auth()->id(), 'phone' => $lead->phone, 'direction' => $data['direction'], 'outcome' => $data['outcome'],
-                'result' => $connected ? ($data['result'] ?? null) : null, 'duration_sec' => $connected ? ($data['duration_sec'] ?? 0) : 0,
+                'result' => $result, 'duration_sec' => $connected ? ($data['duration_sec'] ?? 0) : 0,
                 'notes' => $data['notes'] ?? null, 'started_at' => $data['started_at'] ?? now(),
             ]);
             $text = ucfirst($data['direction']).' call: '.str_replace('_', ' ', $data['outcome']);
-            $text .= $connected && ! empty($data['result']) ? ', '.str_replace('_', ' ', $data['result']) : '';
+            $text .= $result ? ', '.str_replace('_', ' ', $result) : '';
             $lead->log('call', $text.(! empty($data['notes']) ? "\n".$data['notes'] : ''));
-            $changes = [];
-            if (($data['result'] ?? null) === 'do_not_call' && $connected) {
-                $changes['do_not_call'] = true;
+            if (in_array($result, ['interested', 'call_back'], true)) {
+                Leads::reopen($lead, auth()->user());
             }
-            if (! empty($data['next_follow_up_at'])) {
-                $changes['next_follow_up_at'] = $data['next_follow_up_at'];
+            $changes = $result === 'do_not_call' ? ['do_not_call' => true] : [];
+            // The same plan as on Next call, so that no lead is forgotten and a follow-up that was just done is not late any more.
+            $due = ! $lead->closed_at && $lead->next_follow_up_at?->isPast();
+            $planned = match (true) {
+                ! empty($data['next_follow_up_at']) => null,
+                $result === 'interested' && ! $lead->closed_at && ($due || ! $lead->next_follow_up_at) => now()->addDay()->setTime(11, 0),
+                $due && in_array($data['outcome'], ['no_answer', 'busy', 'switched_off'], true) => CallQueue::later(),
+                default => null,
+            };
+            if ($at = $data['next_follow_up_at'] ?? $planned) {
+                $changes['next_follow_up_at'] = $at;
+            } elseif (in_array($result, ['not_interested', 'do_not_call'], true)) {
+                $changes['next_follow_up_at'] = null;
             }
             if ($changes) {
                 $lead->update($changes);
             }
         });
 
-        return back()->with('success', 'Call saved.');
+        return back()->with('success', 'Call saved.'.($planned ? ' Next follow-up: '.$planned->format('j M, g:i a').'.' : ''));
     }
 
     /** Header search. */
@@ -326,7 +340,7 @@ class LeadController extends Controller
         $data = $request->validate(['rows' => 'required|array|min:1|max:500', 'rows.*' => 'array', 'source_id' => ['nullable', $this->own('sources')], 'assign' => 'boolean']);
         $sources = Source::pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [mb_strtolower($name) => $id]);
         $known = array_fill_keys(Lead::whereIn('phone_key', array_map(fn ($r) => Lead::phoneKey((string) ($r['phone'] ?? '')), $data['rows']))->pluck('phone_key')->all(), true);
-        $result = ['added' => 0, 'duplicates' => 0, 'errors' => []];
+        $result = ['added' => 0, 'duplicates' => 0, 'errors' => [], 'sources' => []];
 
         foreach ($data['rows'] as $i => $row) {
             // The export puts ' before cells that a spreadsheet would run as a formula.
@@ -351,11 +365,15 @@ class LeadController extends Controller
             }
             $known[$key] = true;
             $source = $sources[mb_strtolower($clean['source'] ?? '')] ?? $data['source_id'] ?? null;
+            if (! empty($clean['source']) && ! isset($sources[mb_strtolower($clean['source'])])) {
+                $result['sources'][] = $clean['source'];
+            }
             unset($clean['source']);
             // Old leads from a file must not all get a message at once.
             Automations::quietly(fn () => Leads::create([...$clean, 'source_id' => $source, 'owner_id' => ($data['assign'] ?? true) ? null : $request->user()->id]));
             $result['added']++;
         }
+        $result['sources'] = array_values(array_unique($result['sources']));
         AuditLog::record('imported leads', null, null, "{$result['added']} added");
 
         return response()->json($result);

@@ -206,6 +206,14 @@ class CallQueue
             };
             $item = $hold->item_id ? CallListItem::whereKey($hold->item_id)->where('status', 'pending')->first() : null;
             self::plan($user, $lead, $result, $at, $item);
+            // A promised call-back on a list comes back from the list. Everything else needs an open lead.
+            if ($result === 'interested' || ($result === 'call_back' && ! $item)) {
+                Leads::reopen($lead, $user);
+            }
+            // A customer whose move is finished keeps that stage, so a task reminds of the new one.
+            if ($result === 'interested' && $lead->closed_at) {
+                Task::create(['lead_id' => $lead->id, 'assignee_id' => $lead->owner?->active ? $lead->owner_id : $user->id, 'title' => 'Interested in another move: '.$lead->name, 'type' => 'Follow up', 'due_at' => $at]);
+            }
             if ($result === 'not_interested' && ! empty($data['lost_reason_id']) && $lead->loadMissing('stage')->stage->kind === 'open') {
                 Leads::moveTo($lead, Stage::where('kind', 'lost')->orderBy('position')->firstOrFail(), $data['lost_reason_id']);
             }

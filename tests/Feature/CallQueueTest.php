@@ -9,8 +9,10 @@ use App\Models\CallListItem;
 use App\Models\Lead;
 use App\Models\LostReason;
 use App\Models\Quotation;
+use App\Models\Stage;
 use App\Models\Task;
 use App\Services\CallQueue;
+use App\Services\Leads;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -105,6 +107,26 @@ class CallQueueTest extends TestCase
         $this->assertSame(0, Task::where(['status' => 'pending', 'type' => 'Call'])->count());
         $this->assertNull(CallQueue::next($this->sales));
         $this->assertSame('lost', $finish('not_interested', ['lost_reason_id' => LostReason::value('id')])->stage->kind);
+    }
+
+    public function test_a_lost_customer_who_is_interested_again_comes_back(): void
+    {
+        $gone = $this->user('sales', 'gone@first.test', ['active' => false]);
+        $lost = $this->lead(['phone' => '9000000021', 'owner_id' => $gone->id]);
+        Leads::moveTo($lost, Stage::where('kind', 'lost')->first(), LostReason::value('id'));
+        $done = $this->lead(['phone' => '9000000022']);
+        Leads::moveTo($done, Stage::where('kind', 'won')->first());
+        $this->post('/calls/lists', ['name' => 'Win back', 'due_on' => '2026-12-30', 'people' => [$this->sales->id], 'filters' => ['stages' => [$lost->fresh()->stage_id, $done->fresh()->stage_id]]])->assertSessionHasNoErrors();
+        $this->on($this->sales);
+        foreach ([1, 2] as $n) {
+            $hold = CallQueue::next($this->sales);
+            $this->assertTrue(CallQueue::finish($this->sales, Lead::find($hold->lead_id), ['result' => 'interested']));
+        }
+        $this->assertSame(['open', $this->sales->id], [$lost->fresh()->stage->kind, $lost->fresh()->owner_id]);
+        $this->assertSame('won', $done->fresh()->stage->kind);
+        $this->assertSame('Interested in another move: '.$done->name, Task::where('lead_id', $done->id)->value('title'));
+        $this->travelTo(Carbon::parse('2026-12-29 11:01:00'));
+        $this->assertSame($lost->id, CallQueue::next($this->sales)->lead_id);
     }
 
     public function test_two_people_never_get_the_same_lead_at_once(): void

@@ -35,6 +35,7 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
   }
   const bulk = (data: Record<string, any>) => router.post('/leads/bulk', { ids: picked, ...data }, { preserveScroll: true, preserveState: true, onSuccess: () => setPicked([]) })
   const bulkStage = (id: number) => { const s = lookups.stages.find(x => x.id === id)!; const send = (r?: number) => bulk({ action: 'stage', stage_id: id, lost_reason_id: r }); s.kind === 'lost' ? setLost(() => send) : send() }
+  const saveView = () => { if (name.trim()) router.post('/leads/views', { name, ...clean({ ...filters, page: '' }) }, { preserveScroll: true, onSuccess: () => { setOpen(null); setName('') } }) }
   const drop = (e: DragEvent, stage: number) => { e.preventDefault(); setOver(null); const id = +e.dataTransfer.getData('text/plain'); if (id) move(id, stage) }
 
   return (
@@ -50,7 +51,7 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
         <BranchFilter value={filters.branch} onChange={branch => set({ branch })} />
         <Select aria-label="Source" className="mt-0! w-auto!" value={filters.source ?? ''} onChange={e => set({ source: e.target.value })}><option value="">Any source</option>{lookups.sources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
         {user.manage && <Select aria-label="Owner" className="mt-0! w-auto!" value={filters.owner ?? ''} onChange={e => set({ owner: e.target.value })}><option value="">Any owner</option><option value="me">My leads</option><option value="none">No owner</option>{lookups.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
-        <Select aria-label="Follow-up" className="mt-0! w-auto!" value={filters.follow ?? ''} onChange={e => set({ follow: e.target.value })}><option value="">Any follow-up</option><option value="overdue">Late</option><option value="today">Today</option><option value="week">Next 7 days</option></Select>
+        <Select aria-label="Follow-up" className="mt-0! w-auto!" value={filters.follow ?? ''} onChange={e => set({ follow: e.target.value })}><option value="">Any follow-up</option><option value="overdue">Late</option><option value="today">Today</option><option value="due">Late or today</option><option value="week">Next 7 days</option></Select>
         <Select aria-label="Sort" className="mt-0! w-auto!" value={filters.sort ?? 'newest'} onChange={e => set({ sort: e.target.value })}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="follow_up">Next follow-up</option><option value="move_date">Move date</option><option value="value">Highest value</option><option value="name">Name</option></Select>
         </div>
         {views.map(v => <span key={v.id} className="btn py-0! pr-1!"><button className="min-h-9" onClick={() => go({ ...v.filters })}>{v.name}</button><button className="px-1.5 text-muted" aria-label={`Remove saved filter ${v.name}`} onClick={() => router.delete(`/leads/views/${v.id}`, { preserveScroll: true })}>×</button></span>)}
@@ -119,7 +120,7 @@ export default function Leads({ filters, counts, leads, board, views }: Props) {
       {lost && <LostReason onClose={() => setLost(null)} onPick={id => { lost(id); setLost(null) }} />}
       {open === 'import' && <ImportLeads onClose={() => setOpen(null)} />}
       {open === 'delete' && <Confirm title={`Delete ${picked.length} leads?`} text="They disappear from every list. Leads with jobs, invoices or payments are kept." action="Delete" onClose={() => setOpen(null)} onYes={() => { bulk({ action: 'delete' }); setOpen(null) }} />}
-      {open === 'save' && <Modal title="Save this filter" onClose={() => setOpen(null)} footer={<button className="btn-primary" disabled={!name.trim()} onClick={() => router.post('/leads/views', { name, ...clean({ ...filters, page: '' }) }, { preserveScroll: true, onSuccess: () => { setOpen(null); setName('') } })}>Save</button>}><Field label="Name"><Input data-focus maxLength={60} value={name} onChange={e => setName(e.target.value)} /></Field></Modal>}
+      {open === 'save' && <Modal title="Save this filter" onClose={() => setOpen(null)} footer={<button className="btn-primary" disabled={!name.trim()} onClick={saveView}>Save</button>}><form onSubmit={e => { e.preventDefault(); saveView() }}><Field label="Name"><Input data-focus maxLength={60} value={name} onChange={e => setName(e.target.value)} /></Field></form></Modal>}
     </Page>
   )
 }

@@ -32,18 +32,18 @@ export default function Dashboard(p: any) {
       <Head title="Dashboard" />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {stat('New leads', String(s.leads), '/leads')}
-        {stat('Booked', String(s.booked), '/reports')}
+        {stat('Booked', String(s.booked), `/reports?period=${p.period}`)}
         {stat('Open value', compact(s.open_value), '/leads?view=board')}
         {stat('Money received', compact(s.collected), '/payments')}
         {stat('Still to collect', compact(s.due), '/money-reports')}
         {stat('Late follow-ups', String(s.overdue_follow), '/leads?follow=overdue&sort=follow_up', s.overdue_follow ? 'text-bad' : '')}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Follow up today" actions={<Link className="link text-sm" href="/leads?follow=today&sort=follow_up">See all</Link>} flush>
+        <Card title="Follow up today" actions={<Link className="link text-sm" href="/leads?follow=due&sort=follow_up">See all</Link>} flush>
           {p.followUps.length ? <ul className="divide-y divide-line">{p.followUps.map((l: any) => (
             <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
-              <Link href={`/leads/${l.id}`} className="min-w-0 flex-1"><span className="font-medium">{l.name}</span> <Due at={l.next_follow_up_at} /><span className="block truncate text-sm text-muted">{when(l.next_follow_up_at)}{l.pickup_city && `, ${l.pickup_city} to ${l.drop_city ?? '?'}`}</span></Link>
-              <a className="btn max-sm:hidden" href={waLink(l.phone)} target="_blank" rel="noopener">WhatsApp</a>
+              <Link href={`/leads/${l.id}`} className="min-w-0 flex-1"><span className="font-medium">{l.name}</span> <Due at={l.next_follow_up_at} /><span className="block text-sm text-muted">{when(l.next_follow_up_at)}{l.pickup_city && `, ${l.pickup_city} to ${l.drop_city ?? '?'}`}</span></Link>
+              <a className="btn max-sm:hidden lg:max-xl:hidden" href={waLink(l.phone)} target="_blank" rel="noopener">WhatsApp</a>
               <button className="btn" onClick={() => setCall(l)}><Phone size={16} aria-hidden /> Call</button>
             </li>))}</ul> : <Empty title="No follow-ups are due today" />}
         </Card>
